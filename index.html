@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>ลงทะเบียนผู้ปกครอง</title>
-<!-- SAMS v3.11.0 — หน้าลงทะเบียน LINE ผู้ปกครอง (LIFF) | ไม่มีข้อมูลนักเรียนหรือรหัสลับในไฟล์นี้ -->
+<!-- SAMS v3.11.1 — หน้าลงทะเบียน LINE ผู้ปกครอง (LIFF) | ไม่มีข้อมูลนักเรียนหรือรหัสลับในไฟล์นี้ -->
 <style>
   :root { --blue: #2557D6; --blue-d: #1D47B8; --bg: #F5F7FB; --line: #D9DEE5; --text: #0F172A; --muted: #475569; --ok: #15803D; --err: #B91C1C; }
   * { box-sizing: border-box; }
@@ -64,7 +64,7 @@
     <div class="card">
       <h2 id="tAdd">เพิ่มนักเรียน</h2>
       <label class="f" for="sid" id="tSid">รหัสนักเรียน</label>
-      <input type="text" id="sid" inputmode="numeric" autocomplete="off" maxlength="20">
+      <input type="text" id="sid" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" placeholder="ST0004">
       <label class="f" for="code" id="tCode">รหัสยืนยัน 6 หลัก (จากใบรหัส)</label>
       <input type="tel" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*">
       <label class="f" id="tRole">คุณเป็น</label>
@@ -100,7 +100,7 @@
         'เพื่อใช้ส่งแจ้งเตือนการมาเรียนของนักเรียน (เวลาเข้า-ออก มาสาย ขาดเรียน) ทาง LINE เท่านั้น ไม่นำไปใช้เพื่อการอื่น และไม่เปิดเผยแก่บุคคลภายนอก',
         'ข้อมูลจะถูกเก็บจนกว่าท่านจะยกเลิก หรือนักเรียนจบการศึกษา/ย้ายออก ท่านยกเลิกได้ทุกเมื่อจากหน้านี้ หรือติดต่อครูประจำชั้น',
         'การไม่ยินยอมไม่มีผลต่อการเรียนของนักเรียน เพียงแต่ท่านจะไม่ได้รับแจ้งเตือนทาง LINE'],
-      e: { AUTH: 'การยืนยันตัวตนกับ LINE หมดอายุ กรุณาปิดแล้วเปิดหน้านี้ใหม่', DISABLED: 'โรงเรียนยังไม่เปิดรับลงทะเบียน', INVALID: 'รหัสนักเรียนหรือรหัสยืนยันไม่ถูกต้อง กรุณาตรวจสอบจากใบรหัส',
+      e: { AUTH: 'การยืนยันตัวตนกับ LINE หมดอายุ กรุณาปิดแล้วเปิดหน้านี้ใหม่', DISABLED: 'โรงเรียนยังไม่เปิดรับลงทะเบียน', INVALID: 'รหัสนักเรียนหรือรหัสยืนยันไม่ถูกต้อง กรุณาพิมพ์ให้ตรงกับใบรหัส (รหัสนักเรียนรวมตัวอักษร เช่น ST0004)',
         TOO_MANY: 'กรอกรหัสผิดหลายครั้ง กรุณารอ 1 ชั่วโมงแล้วลองใหม่ หรือติดต่อครูประจำชั้น', FULL: 'นักเรียนคนนี้มีผู้ปกครองลงทะเบียนครบ 2 คนแล้ว หากต้องการเปลี่ยน กรุณาติดต่อครูประจำชั้น',
         PRIMARY_TAKEN: 'มีผู้ปกครองหลักลงทะเบียนแล้ว กรุณาเลือก "ผู้ปกครองรอง"', SECONDARY_TAKEN: 'มีผู้ปกครองรองลงทะเบียนแล้ว กรุณาเลือก "ผู้ปกครองหลัก"',
         CONSENT: 'กรุณาติ๊กยินยอมก่อนลงทะเบียน', BUSY: 'ระบบไม่ว่าง กรุณาลองใหม่อีกครั้ง', NET: 'เชื่อมต่อระบบโรงเรียนไม่สำเร็จ กรุณาลองใหม่', ERROR: 'เกิดข้อผิดพลาด กรุณาลองใหม่',
@@ -119,7 +119,7 @@
         'It is used only to send attendance notifications (check-in/out, late, absent) via LINE, never for other purposes, and is not shared with third parties.',
         'The data is kept until you unsubscribe or the student graduates or leaves. You can unsubscribe at any time on this page or through the homeroom teacher.',
         'Not consenting has no effect on the student; you just will not receive LINE notifications.'],
-      e: { AUTH: 'The LINE sign-in expired. Please close and reopen this page.', DISABLED: 'The school has not opened registration yet.', INVALID: 'Incorrect student ID or verification code. Please check the code slip.',
+      e: { AUTH: 'The LINE sign-in expired. Please close and reopen this page.', DISABLED: 'The school has not opened registration yet.', INVALID: 'Incorrect student ID or verification code. Please type them exactly as on the code slip (including letters, e.g. ST0004).',
         TOO_MANY: 'Too many incorrect attempts. Please wait 1 hour or contact the homeroom teacher.', FULL: 'This student already has 2 registered parents. Please contact the homeroom teacher to change.',
         PRIMARY_TAKEN: 'A primary parent is already registered. Please choose "Secondary parent".', SECONDARY_TAKEN: 'A secondary parent is already registered. Please choose "Primary parent".',
         CONSENT: 'Please tick the consent box first.', BUSY: 'The system is busy. Please try again.', NET: 'Could not reach the school system. Please try again.', ERROR: 'Something went wrong. Please try again.',
@@ -231,6 +231,7 @@
 
   $('submit').addEventListener('click', submit);
   $('close').addEventListener('click', function () { try { liff.closeWindow(); } catch (e) { window.close(); } });
+  $('sid').addEventListener('input', function () { var v = this.value.toUpperCase().replace(/\s+/g, ''); if (v !== this.value) this.value = v; });
   $('code').addEventListener('input', function () { this.value = this.value.replace(/\D+/g, '').substring(0, 6); });
   start();
 })();

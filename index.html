@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>ลงทะเบียนผู้ปกครอง</title>
+<!-- SAMS v3.11.0 — หน้าลงทะเบียน LINE ผู้ปกครอง (LIFF) | ไม่มีข้อมูลนักเรียนหรือรหัสลับในไฟล์นี้ -->
+<style>
+  :root { --blue: #2557D6; --blue-d: #1D47B8; --bg: #F5F7FB; --line: #D9DEE5; --text: #0F172A; --muted: #475569; --ok: #15803D; --err: #B91C1C; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'IBM Plex Sans Thai', 'Sarabun', -apple-system, 'Segoe UI', Roboto, Tahoma, sans-serif; background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.55; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 16px 16px 40px; }
+  .school { color: var(--muted); font-size: 14px; }
+  h1 { font-size: 21px; margin: 2px 0 14px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  label.f { display: block; font-size: 14px; font-weight: 600; margin: 10px 0 4px; }
+  input[type=text], input[type=tel] { width: 100%; font-size: 18px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
+  input:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  #code { letter-spacing: 6px; font-family: 'Courier New', monospace; font-weight: 700; }
+  .roles { display: grid; gap: 8px; margin-top: 4px; }
+  .role { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+  .role input { margin-top: 5px; width: 18px; height: 18px; }
+  .role small { display: block; color: var(--muted); font-size: 13px; }
+  .privacy { font-size: 13px; color: var(--muted); background: #F8FAFC; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; max-height: 190px; overflow-y: auto; margin-top: 12px; }
+  .privacy p { margin: 0 0 6px; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; font-size: 14px; }
+  .consent input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+  button { font-family: inherit; }
+  .btn { width: 100%; border: 0; border-radius: 10px; padding: 13px; font-size: 17px; font-weight: 700; background: var(--blue); color: #fff; margin-top: 14px; cursor: pointer; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.sec { background: #fff; color: var(--blue-d); border: 1px solid var(--blue); }
+  .msg { border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; display: none; }
+  .msg.err { display: block; background: #FEE2E2; color: var(--err); }
+  .msg.ok { display: block; background: #DCFCE7; color: var(--ok); }
+  .msg.info { display: block; background: #EFF4FF; color: var(--blue-d); }
+  .child { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .child:first-of-type { border-top: 0; }
+  .child .n { flex: 1; }
+  .child .n b { display: block; }
+  .child .n span { font-size: 13px; color: var(--muted); }
+  .link { background: none; border: 0; color: var(--err); font-size: 14px; padding: 6px; cursor: pointer; }
+  .empty { color: var(--muted); font-size: 14px; }
+  #loading { text-align: center; color: var(--muted); padding: 40px 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="school" id="school"></div>
+  <h1 id="tTitle">ลงทะเบียนรับแจ้งเตือนการมาเรียน</h1>
+  <div id="loading">กำลังโหลด...</div>
+  <div id="fatal" class="msg"></div>
+
+  <div id="app" class="hidden">
+    <div class="msg info" id="friendNote" style="display:none"></div>
+
+    <div class="card">
+      <h2 id="tMine">นักเรียนที่คุณลงทะเบียนแล้ว</h2>
+      <div id="children"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="tAdd">เพิ่มนักเรียน</h2>
+      <label class="f" for="sid" id="tSid">รหัสนักเรียน</label>
+      <input type="text" id="sid" inputmode="numeric" autocomplete="off" maxlength="20">
+      <label class="f" for="code" id="tCode">รหัสยืนยัน 6 หลัก (จากใบรหัส)</label>
+      <input type="tel" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*">
+      <label class="f" id="tRole">คุณเป็น</label>
+      <div class="roles">
+        <label class="role"><input type="radio" name="role" value="PRIMARY" checked><span><b id="tPrim">ผู้ปกครองหลัก</b><small id="tPrimD">รับแจ้งทุกครั้งที่สแกนบัตรเข้า-ออก และเมื่อมาสาย/ขาดเรียน</small></span></label>
+        <label class="role"><input type="radio" name="role" value="SECONDARY"><span><b id="tSec">ผู้ปกครองรอง</b><small id="tSecD">รับแจ้งเฉพาะเมื่อมาสาย ขาดเรียน หรือขาดเรียนติดต่อกัน</small></span></label>
+      </div>
+      <div class="privacy" id="privacy"></div>
+      <label class="consent"><input type="checkbox" id="consent"><span id="tConsent">ข้าพเจ้าได้อ่านและยินยอมให้โรงเรียนเก็บและใช้ข้อมูลตามรายละเอียดข้างต้น</span></label>
+      <button class="btn" id="submit" type="button">ลงทะเบียน</button>
+      <div class="msg" id="formMsg"></div>
+    </div>
+    <button class="btn sec" id="close" type="button">ปิดหน้านี้</button>
+  </div>
+</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.SAMS_LIFF_CONFIG || {};
+  var lang = 'th';
+  var T = {
+    th: {
+      title: 'ลงทะเบียนรับแจ้งเตือนการมาเรียน', loading: 'กำลังโหลด...', mine: 'นักเรียนที่คุณลงทะเบียนแล้ว', none: 'ยังไม่มี — ลงทะเบียนได้ที่ด้านล่าง',
+      add: 'เพิ่มนักเรียน', sid: 'รหัสนักเรียน', code: 'รหัสยืนยัน 6 หลัก (จากใบรหัส)', role: 'คุณเป็น',
+      prim: 'ผู้ปกครองหลัก', primD: 'รับแจ้งทุกครั้งที่สแกนบัตรเข้า-ออก และเมื่อมาสาย/ขาดเรียน', sec: 'ผู้ปกครองรอง', secD: 'รับแจ้งเฉพาะเมื่อมาสาย ขาดเรียน หรือขาดเรียนติดต่อกัน',
+      consent: 'ข้าพเจ้าได้อ่านและยินยอมให้โรงเรียนเก็บและใช้ข้อมูลตามรายละเอียดข้างต้น', submit: 'ลงทะเบียน', close: 'ปิดหน้านี้', unlink: 'ยกเลิก',
+      roleP: 'ผู้ปกครองหลัก', roleS: 'ผู้ปกครองรอง',
+      privacy: ['<b>การเก็บและใช้ข้อมูลส่วนบุคคล</b>',
+        'โรงเรียนจะเก็บรหัสผู้ใช้ LINE ของท่าน (ไม่ใช่ชื่อหรือเบอร์โทร) เชื่อมกับรหัสนักเรียน พร้อมวันเวลาที่ให้ความยินยอม',
+        'เพื่อใช้ส่งแจ้งเตือนการมาเรียนของนักเรียน (เวลาเข้า-ออก มาสาย ขาดเรียน) ทาง LINE เท่านั้น ไม่นำไปใช้เพื่อการอื่น และไม่เปิดเผยแก่บุคคลภายนอก',
+        'ข้อมูลจะถูกเก็บจนกว่าท่านจะยกเลิก หรือนักเรียนจบการศึกษา/ย้ายออก ท่านยกเลิกได้ทุกเมื่อจากหน้านี้ หรือติดต่อครูประจำชั้น',
+        'การไม่ยินยอมไม่มีผลต่อการเรียนของนักเรียน เพียงแต่ท่านจะไม่ได้รับแจ้งเตือนทาง LINE'],
+      e: { AUTH: 'การยืนยันตัวตนกับ LINE หมดอายุ กรุณาปิดแล้วเปิดหน้านี้ใหม่', DISABLED: 'โรงเรียนยังไม่เปิดรับลงทะเบียน', INVALID: 'รหัสนักเรียนหรือรหัสยืนยันไม่ถูกต้อง กรุณาตรวจสอบจากใบรหัส',
+        TOO_MANY: 'กรอกรหัสผิดหลายครั้ง กรุณารอ 1 ชั่วโมงแล้วลองใหม่ หรือติดต่อครูประจำชั้น', FULL: 'นักเรียนคนนี้มีผู้ปกครองลงทะเบียนครบ 2 คนแล้ว หากต้องการเปลี่ยน กรุณาติดต่อครูประจำชั้น',
+        PRIMARY_TAKEN: 'มีผู้ปกครองหลักลงทะเบียนแล้ว กรุณาเลือก "ผู้ปกครองรอง"', SECONDARY_TAKEN: 'มีผู้ปกครองรองลงทะเบียนแล้ว กรุณาเลือก "ผู้ปกครองหลัก"',
+        CONSENT: 'กรุณาติ๊กยินยอมก่อนลงทะเบียน', BUSY: 'ระบบไม่ว่าง กรุณาลองใหม่อีกครั้ง', NET: 'เชื่อมต่อระบบโรงเรียนไม่สำเร็จ กรุณาลองใหม่', ERROR: 'เกิดข้อผิดพลาด กรุณาลองใหม่',
+        FORM: 'กรุณากรอกรหัสนักเรียน และรหัสยืนยัน 6 หลัก', CONFIG: 'หน้าลงทะเบียนยังตั้งค่าไม่ครบ กรุณาแจ้งโรงเรียน', NOTOKEN: 'ไม่สามารถยืนยันตัวตนกับ LINE ได้ กรุณาเปิดลิงก์นี้ในแอป LINE' },
+      ok: 'ลงทะเบียนสำเร็จ ท่านจะได้รับข้อความยืนยันทาง LINE ภายในไม่กี่นาที', already: 'ท่านลงทะเบียนนักเรียนคนนี้ไว้แล้ว', unlinked: 'ยกเลิกแล้ว',
+      confirmUnlink: 'ยกเลิกการรับแจ้งเตือนของนักเรียนคนนี้?', friend: 'กรุณาเพิ่มเพื่อนบัญชี LINE ของโรงเรียน ไม่เช่นนั้นจะไม่ได้รับข้อความแจ้งเตือน', addFriend: 'เพิ่มเพื่อนบัญชีโรงเรียน'
+    },
+    en: {
+      title: 'Attendance notification sign-up', loading: 'Loading...', mine: 'Students you are registered for', none: 'None yet. Register below.',
+      add: 'Add a student', sid: 'Student ID', code: '6-digit verification code (from the code slip)', role: 'You are the',
+      prim: 'Primary parent', primD: 'Notified at every check-in/check-out, and when late or absent', sec: 'Secondary parent', secD: 'Notified only when late, absent, or absent several days in a row',
+      consent: 'I have read the notice above and agree to the school collecting and using this data', submit: 'Register', close: 'Close', unlink: 'Remove',
+      roleP: 'Primary parent', roleS: 'Secondary parent',
+      privacy: ['<b>Personal data notice</b>',
+        'The school stores your LINE user ID (not your name or phone number) linked to the student ID, together with the time you gave consent.',
+        'It is used only to send attendance notifications (check-in/out, late, absent) via LINE, never for other purposes, and is not shared with third parties.',
+        'The data is kept until you unsubscribe or the student graduates or leaves. You can unsubscribe at any time on this page or through the homeroom teacher.',
+        'Not consenting has no effect on the student; you just will not receive LINE notifications.'],
+      e: { AUTH: 'The LINE sign-in expired. Please close and reopen this page.', DISABLED: 'The school has not opened registration yet.', INVALID: 'Incorrect student ID or verification code. Please check the code slip.',
+        TOO_MANY: 'Too many incorrect attempts. Please wait 1 hour or contact the homeroom teacher.', FULL: 'This student already has 2 registered parents. Please contact the homeroom teacher to change.',
+        PRIMARY_TAKEN: 'A primary parent is already registered. Please choose "Secondary parent".', SECONDARY_TAKEN: 'A secondary parent is already registered. Please choose "Primary parent".',
+        CONSENT: 'Please tick the consent box first.', BUSY: 'The system is busy. Please try again.', NET: 'Could not reach the school system. Please try again.', ERROR: 'Something went wrong. Please try again.',
+        FORM: 'Please enter the student ID and the 6-digit code.', CONFIG: 'This page is not configured yet. Please tell the school.', NOTOKEN: 'Could not verify you with LINE. Please open this link in the LINE app.' },
+      ok: 'Registered. You will receive a confirmation message on LINE within a few minutes.', already: 'You are already registered for this student.', unlinked: 'Removed',
+      confirmUnlink: 'Stop notifications for this student?', friend: 'Please add the school LINE account as a friend, otherwise you will not receive notifications.', addFriend: 'Add the school account'
+    }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var t = function (k) { return T[lang][k]; };
+  var idToken = '';
+
+  function setText(id, v) { var el = $(id); if (el) el.textContent = v; }
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = t('title');
+    setText('tTitle', t('title')); setText('tMine', t('mine')); setText('tAdd', t('add')); setText('tSid', t('sid')); setText('tCode', t('code'));
+    setText('tRole', t('role')); setText('tPrim', t('prim')); setText('tPrimD', t('primD')); setText('tSec', t('sec')); setText('tSecD', t('secD'));
+    setText('tConsent', t('consent')); setText('submit', t('submit')); setText('close', t('close')); setText('loading', t('loading'));
+    $('privacy').innerHTML = t('privacy').map(function (p) { return '<p>' + p + '</p>'; }).join('');
+  }
+  function showMsg(el, kind, text) { el.className = 'msg ' + kind; el.textContent = text; }
+  function fatal(text) { $('loading').classList.add('hidden'); showMsg($('fatal'), 'err', text); }
+
+  function call(body) {
+    body.action = 'parent';
+    body.idToken = idToken;
+    return fetch(CFG.endpoint, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (res) {
+        if (res && (res.lang === 'en' || res.lang === 'th') && res.lang !== lang) { lang = res.lang; applyLang(); }
+        if (res && res.school) setText('school', res.school);
+        return res;
+      });
+  }
+
+  function renderChildren(list) {
+    var box = $('children');
+    box.innerHTML = '';
+    if (!list || !list.length) { var p = document.createElement('div'); p.className = 'empty'; p.textContent = t('none'); box.appendChild(p); return; }
+    list.forEach(function (c) {
+      var row = document.createElement('div'); row.className = 'child';
+      var n = document.createElement('div'); n.className = 'n';
+      var b = document.createElement('b'); b.textContent = c.name;
+      var s = document.createElement('span'); s.textContent = c.room + ' · ' + c.id + ' · ' + (c.role === 'PRIMARY' ? t('roleP') : t('roleS'));
+      n.appendChild(b); n.appendChild(s);
+      var x = document.createElement('button'); x.className = 'link'; x.type = 'button'; x.textContent = t('unlink');
+      x.addEventListener('click', function () {
+        if (!window.confirm(t('confirmUnlink') + '\n' + c.name)) return;
+        x.disabled = true;
+        call({ op: 'unlink', studentId: c.id }).then(function (res) {
+          if (res && res.ok) { renderChildren(res.children); showMsg($('formMsg'), 'ok', t('unlinked')); }
+          else { x.disabled = false; showMsg($('formMsg'), 'err', t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR); }
+        }).catch(function () { x.disabled = false; showMsg($('formMsg'), 'err', t('e').NET); });
+      });
+      row.appendChild(n); row.appendChild(x);
+      box.appendChild(row);
+    });
+  }
+
+  function submit() {
+    var msg = $('formMsg');
+    var sid = $('sid').value.replace(/\s+/g, '');
+    var code = $('code').value.replace(/\D+/g, '');
+    var roleEl = document.querySelector('input[name=role]:checked');
+    if (!sid || code.length !== 6) { showMsg(msg, 'err', t('e').FORM); return; }
+    if (!$('consent').checked) { showMsg(msg, 'err', t('e').CONSENT); return; }
+    var btn = $('submit');
+    btn.disabled = true;
+    call({ op: 'link', studentId: sid, code: code, role: roleEl ? roleEl.value : 'PRIMARY', consent: true }).then(function (res) {
+      btn.disabled = false;
+      if (res && res.ok) {
+        renderChildren(res.children);
+        showMsg(msg, 'ok', res.already ? t('already') : t('ok'));
+        $('sid').value = ''; $('code').value = ''; $('consent').checked = false;
+      } else {
+        showMsg(msg, 'err', t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR);
+      }
+    }).catch(function () { btn.disabled = false; showMsg(msg, 'err', t('e').NET); });
+  }
+
+  function start() {
+    applyLang();
+    if (!CFG.liffId || !CFG.endpoint || /X{6,}/.test(CFG.endpoint) || !window.liff) { fatal(t('e').CONFIG); return; }
+    liff.init({ liffId: CFG.liffId }).then(function () {
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: window.location.href }); return; }
+      idToken = liff.getIDToken() || '';
+      if (!idToken) { fatal(t('e').NOTOKEN); return; }
+      return call({ op: 'status' }).then(function (res) {
+        $('loading').classList.add('hidden');
+        if (!res || !res.ok) { fatal(t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR); return; }
+        $('app').classList.remove('hidden');
+        renderChildren(res.children);
+        try {
+          liff.getFriendship().then(function (f) {
+            if (f && f.friendFlag === false) {
+              var fn = $('friendNote'); fn.style.display = 'block'; fn.textContent = t('friend');
+              if (typeof liff.requestFriendship === 'function') {
+                var fb = document.createElement('button'); fb.type = 'button'; fb.className = 'btn sec'; fb.style.marginTop = '8px'; fb.textContent = t('addFriend');
+                fb.addEventListener('click', function () { try { liff.requestFriendship().then(function () { return liff.getFriendship(); }).then(function (f2) { if (f2 && f2.friendFlag) fn.style.display = 'none'; }).catch(function () {}); } catch (eR) {} });
+                fn.appendChild(fb);
+              }
+            }
+          }).catch(function () {});
+        } catch (eF) {}
+      });
+    }).catch(function () { fatal(t('e').NET); });
+  }
+
+  $('submit').addEventListener('click', submit);
+  $('close').addEventListener('click', function () { try { liff.closeWindow(); } catch (e) { window.close(); } });
+  $('code').addEventListener('input', function () { this.value = this.value.replace(/\D+/g, '').substring(0, 6); });
+  start();
+})();
+</script>
+</body>
+</html>

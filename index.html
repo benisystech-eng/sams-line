@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>ลงทะเบียนผู้ปกครอง</title>
-<!-- SAMS v3.11.1 — หน้าลงทะเบียน LINE ผู้ปกครอง (LIFF) | ไม่มีข้อมูลนักเรียนหรือรหัสลับในไฟล์นี้ -->
+<!-- SAMS v3.12.0 — หน้าลงทะเบียน LINE ผู้ปกครอง (LIFF) | ไม่มีข้อมูลนักเรียนหรือรหัสลับในไฟล์นี้ -->
 <style>
   :root { --blue: #2557D6; --blue-d: #1D47B8; --bg: #F5F7FB; --line: #D9DEE5; --text: #0F172A; --muted: #475569; --ok: #15803D; --err: #B91C1C; }
   * { box-sizing: border-box; }
@@ -79,6 +79,26 @@
     </div>
     <button class="btn sec" id="close" type="button">ปิดหน้านี้</button>
   </div>
+
+  <!-- [ใหม่ v3.12.0] โหมดครู/บุคลากร (?mode=staff): ผูก LINE กับบัญชี SAMS -->
+  <div id="staffApp" class="hidden">
+    <div class="card" id="staffLinked" style="display:none">
+      <h2 id="tsLinkedH">บัญชีที่ผูกไว้</h2>
+      <div class="child"><div class="n"><b id="sName"></b><span id="sRole"></span></div></div>
+      <button class="btn sec" id="sUnlink" type="button">ยกเลิกการผูกบัญชี</button>
+    </div>
+    <div class="card" id="staffForm" style="display:none">
+      <h2 id="tsFormH">เข้าสู่ระบบด้วยบัญชี SAMS</h2>
+      <div class="empty" id="tsFormD">ใช้ชื่อผู้ใช้และรหัสผ่านเดียวกับที่เข้าสู่ระบบ SAMS ทำครั้งเดียว เมนู LINE จะเปลี่ยนเป็นเมนูครู/ผู้บริหารให้อัตโนมัติ</div>
+      <label class="f" for="sUser" id="tsUser">ชื่อผู้ใช้</label>
+      <input type="text" id="sUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="100">
+      <label class="f" for="sPass" id="tsPass">รหัสผ่าน</label>
+      <input type="password" id="sPass" autocomplete="current-password" maxlength="200" style="width:100%;font-size:18px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;">
+      <button class="btn" id="sLogin" type="button">เข้าสู่ระบบและผูกบัญชี</button>
+    </div>
+    <div class="msg" id="staffMsg"></div>
+    <button class="btn sec" id="sClose" type="button">ปิดหน้านี้</button>
+  </div>
 </div>
 
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -104,8 +124,13 @@
         TOO_MANY: 'กรอกรหัสผิดหลายครั้ง กรุณารอ 1 ชั่วโมงแล้วลองใหม่ หรือติดต่อครูประจำชั้น', FULL: 'นักเรียนคนนี้มีผู้ปกครองลงทะเบียนครบ 2 คนแล้ว หากต้องการเปลี่ยน กรุณาติดต่อครูประจำชั้น',
         PRIMARY_TAKEN: 'มีผู้ปกครองหลักลงทะเบียนแล้ว กรุณาเลือก "ผู้ปกครองรอง"', SECONDARY_TAKEN: 'มีผู้ปกครองรองลงทะเบียนแล้ว กรุณาเลือก "ผู้ปกครองหลัก"',
         CONSENT: 'กรุณาติ๊กยินยอมก่อนลงทะเบียน', BUSY: 'ระบบไม่ว่าง กรุณาลองใหม่อีกครั้ง', NET: 'เชื่อมต่อระบบโรงเรียนไม่สำเร็จ กรุณาลองใหม่', ERROR: 'เกิดข้อผิดพลาด กรุณาลองใหม่',
-        FORM: 'กรุณากรอกรหัสนักเรียน และรหัสยืนยัน 6 หลัก', CONFIG: 'หน้าลงทะเบียนยังตั้งค่าไม่ครบ กรุณาแจ้งโรงเรียน', NOTOKEN: 'ไม่สามารถยืนยันตัวตนกับ LINE ได้ กรุณาเปิดลิงก์นี้ในแอป LINE' },
+        FORM: 'กรุณากรอกรหัสนักเรียน และรหัสยืนยัน 6 หลัก', CONFIG: 'หน้าลงทะเบียนยังตั้งค่าไม่ครบ กรุณาแจ้งโรงเรียน', NOTOKEN: 'ไม่สามารถยืนยันตัวตนกับ LINE ได้ กรุณาเปิดลิงก์นี้ในแอป LINE',
+        LOGIN: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', SFORM: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' },
       ok: 'ลงทะเบียนสำเร็จ ท่านจะได้รับข้อความยืนยันทาง LINE ภายในไม่กี่นาที', already: 'ท่านลงทะเบียนนักเรียนคนนี้ไว้แล้ว', unlinked: 'ยกเลิกแล้ว',
+      sTitle: 'บัญชีครู/บุคลากร', sLinkedH: 'บัญชีที่ผูกไว้', sUnlink: 'ยกเลิกการผูกบัญชี', sFormH: 'เข้าสู่ระบบด้วยบัญชี SAMS',
+      sFormD: 'ใช้ชื่อผู้ใช้และรหัสผ่านเดียวกับที่เข้าสู่ระบบ SAMS ทำครั้งเดียว เมนู LINE จะเปลี่ยนเป็นเมนูครู/ผู้บริหารให้อัตโนมัติ',
+      sUser: 'ชื่อผู้ใช้', sPass: 'รหัสผ่าน', sLogin: 'เข้าสู่ระบบและผูกบัญชี', sOk: 'ผูกบัญชีสำเร็จ เมนู LINE จะเปลี่ยนภายในไม่กี่วินาที (ปิดแล้วเปิดแชทใหม่ถ้ายังไม่เปลี่ยน)',
+      sUnlinked: 'ยกเลิกการผูกบัญชีแล้ว', sConfirm: 'ยกเลิกการผูกบัญชี SAMS กับ LINE นี้?',
       confirmUnlink: 'ยกเลิกการรับแจ้งเตือนของนักเรียนคนนี้?', friend: 'กรุณาเพิ่มเพื่อนบัญชี LINE ของโรงเรียน ไม่เช่นนั้นจะไม่ได้รับข้อความแจ้งเตือน', addFriend: 'เพิ่มเพื่อนบัญชีโรงเรียน'
     },
     en: {
@@ -123,8 +148,13 @@
         TOO_MANY: 'Too many incorrect attempts. Please wait 1 hour or contact the homeroom teacher.', FULL: 'This student already has 2 registered parents. Please contact the homeroom teacher to change.',
         PRIMARY_TAKEN: 'A primary parent is already registered. Please choose "Secondary parent".', SECONDARY_TAKEN: 'A secondary parent is already registered. Please choose "Primary parent".',
         CONSENT: 'Please tick the consent box first.', BUSY: 'The system is busy. Please try again.', NET: 'Could not reach the school system. Please try again.', ERROR: 'Something went wrong. Please try again.',
-        FORM: 'Please enter the student ID and the 6-digit code.', CONFIG: 'This page is not configured yet. Please tell the school.', NOTOKEN: 'Could not verify you with LINE. Please open this link in the LINE app.' },
+        FORM: 'Please enter the student ID and the 6-digit code.', CONFIG: 'This page is not configured yet. Please tell the school.', NOTOKEN: 'Could not verify you with LINE. Please open this link in the LINE app.',
+        LOGIN: 'Incorrect username or password', SFORM: 'Please enter your username and password' },
       ok: 'Registered. You will receive a confirmation message on LINE within a few minutes.', already: 'You are already registered for this student.', unlinked: 'Removed',
+      sTitle: 'Staff account', sLinkedH: 'Linked account', sUnlink: 'Unlink account', sFormH: 'Sign in with your SAMS account',
+      sFormD: 'Use the same username and password as SAMS. You only need to do this once; your LINE menu will switch to the staff menu automatically.',
+      sUser: 'Username', sPass: 'Password', sLogin: 'Sign in and link', sOk: 'Linked. Your LINE menu will change in a few seconds (close and reopen the chat if it does not).',
+      sUnlinked: 'Account unlinked', sConfirm: 'Unlink your SAMS account from this LINE?',
       confirmUnlink: 'Stop notifications for this student?', friend: 'Please add the school LINE account as a friend, otherwise you will not receive notifications.', addFriend: 'Add the school account'
     }
   };
@@ -150,7 +180,7 @@
     return fetch(CFG.endpoint, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (res) {
-        if (res && (res.lang === 'en' || res.lang === 'th') && res.lang !== lang) { lang = res.lang; applyLang(); }
+        if (res && (res.lang === 'en' || res.lang === 'th') && res.lang !== lang) { lang = res.lang; applyLang(); if (MODE === 'staff') applyStaffLang(); }
         if (res && res.school) setText('school', res.school);
         return res;
       });
@@ -201,13 +231,68 @@
     }).catch(function () { btn.disabled = false; showMsg(msg, 'err', t('e').NET); });
   }
 
+  // [ใหม่ v3.12.0] โหมดครู: ลิงก์ https://liff.line.me/<LIFF ID>?mode=staff (LIFF อาจส่งมาในพารามิเตอร์ liff.state)
+  function getMode() {
+    try {
+      var p = new URLSearchParams(window.location.search);
+      var m = p.get('mode');
+      var st = p.get('liff.state');
+      if (!m && st) m = new URLSearchParams(st.replace(/^[^?]*\?/, '')).get('mode');
+      return m === 'staff' ? 'staff' : 'parent';
+    } catch (e) { return 'parent'; }
+  }
+  var MODE = getMode();
+  function applyStaffLang() {
+    document.title = t('sTitle'); setText('tTitle', t('sTitle'));
+    setText('tsLinkedH', t('sLinkedH')); setText('sUnlink', t('sUnlink')); setText('tsFormH', t('sFormH')); setText('tsFormD', t('sFormD'));
+    setText('tsUser', t('sUser')); setText('tsPass', t('sPass')); setText('sLogin', t('sLogin')); setText('sClose', t('close'));
+  }
+  function renderStaff(staff) {
+    $('staffLinked').style.display = staff ? 'block' : 'none';
+    $('staffForm').style.display = staff ? 'none' : 'block';
+    if (staff) { setText('sName', staff.name); setText('sRole', staff.role); }
+  }
+  function startStaff() {
+    return call({ op: 'staffStatus' }).then(function (res) {
+      applyStaffLang();
+      $('loading').classList.add('hidden');
+      if (!res || !res.ok) { fatal(t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR); return; }
+      $('staffApp').classList.remove('hidden');
+      renderStaff(res.staff);
+    });
+  }
+  $('sLogin').addEventListener('click', function () {
+    var msg = $('staffMsg');
+    var u = $('sUser').value.trim(), p = $('sPass').value;
+    if (!u || !p) { showMsg(msg, 'err', t('e').SFORM); return; }
+    var btn = $('sLogin'); btn.disabled = true;
+    call({ op: 'staffLogin', username: u, password: p }).then(function (res) {
+      btn.disabled = false; $('sPass').value = '';
+      if (res && res.ok && res.staff) { renderStaff(res.staff); showMsg(msg, 'ok', t('sOk')); }
+      else showMsg(msg, 'err', t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR);
+    }).catch(function () { btn.disabled = false; showMsg(msg, 'err', t('e').NET); });
+  });
+  $('sUnlink').addEventListener('click', function () {
+    if (!window.confirm(t('sConfirm'))) return;
+    var btn = $('sUnlink'); btn.disabled = true;
+    call({ op: 'staffUnlink' }).then(function (res) {
+      btn.disabled = false;
+      if (res && res.ok) { renderStaff(null); showMsg($('staffMsg'), 'ok', t('sUnlinked')); }
+      else showMsg($('staffMsg'), 'err', t('e').ERROR);
+    }).catch(function () { btn.disabled = false; showMsg($('staffMsg'), 'err', t('e').NET); });
+  });
+  $('sClose').addEventListener('click', function () { try { liff.closeWindow(); } catch (e) { window.close(); } });
+
   function start() {
     applyLang();
+    if (MODE === 'staff') applyStaffLang();
     if (!CFG.liffId || !CFG.endpoint || /X{6,}/.test(CFG.endpoint) || !window.liff) { fatal(t('e').CONFIG); return; }
     liff.init({ liffId: CFG.liffId }).then(function () {
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: window.location.href }); return; }
       idToken = liff.getIDToken() || '';
       if (!idToken) { fatal(t('e').NOTOKEN); return; }
+      MODE = getMode();
+      if (MODE === 'staff') return startStaff();
       return call({ op: 'status' }).then(function (res) {
         $('loading').classList.add('hidden');
         if (!res || !res.ok) { fatal(t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR); return; }

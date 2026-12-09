@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>ลงทะเบียนผู้ปกครอง</title>
-<!-- SAMS v3.12.0 — หน้าลงทะเบียน LINE ผู้ปกครอง (LIFF) | ไม่มีข้อมูลนักเรียนหรือรหัสลับในไฟล์นี้ -->
+<!-- SAMS v3.12.1 — หน้าลงทะเบียน LINE ผู้ปกครอง / ครู / ยื่นใบลา (LIFF) | ไม่มีข้อมูลนักเรียนหรือรหัสลับในไฟล์นี้ -->
 <style>
   :root { --blue: #2557D6; --blue-d: #1D47B8; --bg: #F5F7FB; --line: #D9DEE5; --text: #0F172A; --muted: #475569; --ok: #15803D; --err: #B91C1C; }
   * { box-sizing: border-box; }
@@ -44,6 +44,27 @@
   .empty { color: var(--muted); font-size: 14px; }
   #loading { text-align: center; color: var(--muted); padding: 40px 0; }
   .hidden { display: none !important; }
+  /* [ใหม่ v3.12.1] หน้ายื่นใบลา */
+  select, textarea, input[type=date] { width: 100%; font-size: 17px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); font-family: inherit; }
+  textarea { min-height: 84px; resize: vertical; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+  .two input { min-width: 0; padding: 10px 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg label { border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; font-weight: 600; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg input:checked + span { color: var(--blue-d); }
+  .seg label:has(input:checked) { border-color: var(--blue); background: #EFF4FF; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .photo { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .photo img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+  .pick { display: inline-block; border: 1px dashed var(--blue); color: var(--blue-d); border-radius: 10px; padding: 10px 14px; font-size: 15px; cursor: pointer; }
+  .lv { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .lv:first-of-type { border-top: 0; }
+  .lv b { font-size: 15px; }
+  .lv .r { color: var(--muted); }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; margin-left: 4px; }
+  .b-PENDING { background: #FEF3C7; color: #92400E; } .b-APPROVED { background: #DCFCE7; color: var(--ok); }
+  .b-REJECTED { background: #FEE2E2; color: var(--err); } .b-CANCELLED { background: #E2E8F0; color: #334155; }
 </style>
 </head>
 <body>
@@ -78,6 +99,41 @@
       <div class="msg" id="formMsg"></div>
     </div>
     <button class="btn sec" id="close" type="button">ปิดหน้านี้</button>
+  </div>
+
+  <!-- [ใหม่ v3.12.1] โหมดยื่นใบลา (?mode=leave) -->
+  <div id="leaveApp" class="hidden">
+    <div class="card">
+      <h2 id="tlFormH">ยื่นใบลา</h2>
+      <label class="f" for="lChild" id="tlChild">นักเรียน</label>
+      <select id="lChild"></select>
+      <label class="f" id="tlType">ประเภทการลา</label>
+      <div class="seg">
+        <label><input type="radio" name="ltype" value="SICK" checked><span id="tlSick">ลาป่วย</span></label>
+        <label><input type="radio" name="ltype" value="PERSONAL"><span id="tlPers">ลากิจ</span></label>
+      </div>
+      <div class="two">
+        <div><label class="f" for="lStart" id="tlStart">ตั้งแต่วันที่</label><input type="date" id="lStart"></div>
+        <div><label class="f" for="lEnd" id="tlEnd">ถึงวันที่</label><input type="date" id="lEnd"></div>
+      </div>
+      <div class="hint" id="tlRange"></div>
+      <label class="f" for="lReason" id="tlReason">เหตุผล</label>
+      <textarea id="lReason" maxlength="300"></textarea>
+      <label class="f" id="tlPhoto">รูปใบรับรองแพทย์/เอกสาร (ไม่บังคับ)</label>
+      <div class="photo">
+        <label class="pick"><input type="file" id="lPhoto" accept="image/*" class="hidden"><span id="tlPick">📎 เลือกรูป</span></label>
+        <img id="lThumb" class="hidden" alt="">
+        <button class="link" id="lPhotoX" type="button" style="display:none">✕</button>
+      </div>
+      <div class="hint" id="tlPhotoD">รูปจะถูกเก็บเป็นความลับ ครูประจำชั้นเปิดดูได้ในระบบโรงเรียนเท่านั้น</div>
+      <button class="btn" id="lSubmit" type="button">ส่งใบลา</button>
+      <div class="msg" id="leaveMsg"></div>
+    </div>
+    <div class="card">
+      <h2 id="tlListH">ใบลาล่าสุด</h2>
+      <div id="lList"></div>
+    </div>
+    <button class="btn sec" id="lClose" type="button">ปิดหน้านี้</button>
   </div>
 
   <!-- [ใหม่ v3.12.0] โหมดครู/บุคลากร (?mode=staff): ผูก LINE กับบัญชี SAMS -->
@@ -125,12 +181,22 @@
         PRIMARY_TAKEN: 'มีผู้ปกครองหลักลงทะเบียนแล้ว กรุณาเลือก "ผู้ปกครองรอง"', SECONDARY_TAKEN: 'มีผู้ปกครองรองลงทะเบียนแล้ว กรุณาเลือก "ผู้ปกครองหลัก"',
         CONSENT: 'กรุณาติ๊กยินยอมก่อนลงทะเบียน', BUSY: 'ระบบไม่ว่าง กรุณาลองใหม่อีกครั้ง', NET: 'เชื่อมต่อระบบโรงเรียนไม่สำเร็จ กรุณาลองใหม่', ERROR: 'เกิดข้อผิดพลาด กรุณาลองใหม่',
         FORM: 'กรุณากรอกรหัสนักเรียน และรหัสยืนยัน 6 หลัก', CONFIG: 'หน้าลงทะเบียนยังตั้งค่าไม่ครบ กรุณาแจ้งโรงเรียน', NOTOKEN: 'ไม่สามารถยืนยันตัวตนกับ LINE ได้ กรุณาเปิดลิงก์นี้ในแอป LINE',
-        LOGIN: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', SFORM: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' },
+        LOGIN: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', SFORM: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน',
+        NOT_LINKED: 'บัญชี LINE นี้ยังไม่ได้ลงทะเบียนเป็นผู้ปกครอง กรุณาลงทะเบียนก่อน', DATE_RANGE: 'วันที่ลาอยู่นอกช่วงที่ยื่นได้ (ย้อนหลังไม่เกิน 3 วันทำการ ล่วงหน้าไม่เกิน 30 วัน)',
+        NO_SCHOOL_DAY: 'ช่วงวันที่เลือกไม่มีวันเรียน (เสาร์-อาทิตย์/วันหยุด)', OVERLAP: 'มีใบลาของนักเรียนคนนี้ในช่วงวันที่นี้อยู่แล้ว',
+        TOO_MANY_PENDING: 'มีใบลารออนุมัติครบ 3 ใบแล้ว กรุณารอครูอนุมัติก่อน', PHOTO: 'รูปแนบไม่ถูกต้อง (รองรับ JPG/PNG ไม่เกินประมาณ 1 MB)', PHOTO_SAVE: 'บันทึกรูปแนบไม่สำเร็จ กรุณาลองใหม่ หรือส่งโดยไม่แนบรูป',
+        NOT_FOUND: 'ไม่พบใบลานี้', DECIDED: 'ครูพิจารณาใบลานี้แล้ว ยกเลิกไม่ได้', BAD_REQUEST: 'หน้านี้เป็นเวอร์ชันเก่า หรือระบบโรงเรียนยังไม่ได้อัปเดต กรุณาแจ้งโรงเรียน' },
       ok: 'ลงทะเบียนสำเร็จ ท่านจะได้รับข้อความยืนยันทาง LINE ภายในไม่กี่นาที', already: 'ท่านลงทะเบียนนักเรียนคนนี้ไว้แล้ว', unlinked: 'ยกเลิกแล้ว',
       sTitle: 'บัญชีครู/บุคลากร', sLinkedH: 'บัญชีที่ผูกไว้', sUnlink: 'ยกเลิกการผูกบัญชี', sFormH: 'เข้าสู่ระบบด้วยบัญชี SAMS',
       sFormD: 'ใช้ชื่อผู้ใช้และรหัสผ่านเดียวกับที่เข้าสู่ระบบ SAMS ทำครั้งเดียว เมนู LINE จะเปลี่ยนเป็นเมนูครู/ผู้บริหารให้อัตโนมัติ',
       sUser: 'ชื่อผู้ใช้', sPass: 'รหัสผ่าน', sLogin: 'เข้าสู่ระบบและผูกบัญชี', sOk: 'ผูกบัญชีสำเร็จ เมนู LINE จะเปลี่ยนภายในไม่กี่วินาที (ปิดแล้วเปิดแชทใหม่ถ้ายังไม่เปลี่ยน)',
       sUnlinked: 'ยกเลิกการผูกบัญชีแล้ว', sConfirm: 'ยกเลิกการผูกบัญชี SAMS กับ LINE นี้?',
+      code_: 'รหัส', LV: { title: 'ยื่นใบลา', formH: 'ยื่นใบลา', child: 'นักเรียน', type: 'ประเภทการลา', sick: 'ลาป่วย', pers: 'ลากิจ', start: 'ตั้งแต่วันที่', end: 'ถึงวันที่',
+        range: 'ย้อนหลังได้ถึง {a} · ล่วงหน้าได้ถึง {b}', reason: 'เหตุผล', reasonPh: 'เช่น มีไข้ ไปพบแพทย์', photo: 'รูปใบรับรองแพทย์/เอกสาร (ไม่บังคับ)', pick: '📎 เลือกรูป', pickAgain: '📎 เปลี่ยนรูป',
+        photoD: 'รูปจะถูกเก็บเป็นความลับ ครูประจำชั้นเปิดดูได้ในระบบโรงเรียนเท่านั้น', submit: 'ส่งใบลา', listH: 'ใบลาล่าสุด', none: 'ยังไม่มีใบลา',
+        ok: 'ส่งใบลาแล้ว รอครูประจำชั้นอนุมัติ ท่านจะได้รับแจ้งผลทาง LINE', cancel: 'ยกเลิกคำขอ', cancelQ: 'ยกเลิกคำขอใบลานี้?', cancelled: 'ยกเลิกคำขอแล้ว',
+        st: { PENDING: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิกแล้ว' }, days: 'วันทำการ', byTeacher: 'ครูยื่นแทน', note: 'เหตุผล: ', withPhoto: 'มีรูปแนบ',
+        needReason: 'กรุณาระบุเหตุผล', needDate: 'กรุณาเลือกวันที่ให้ถูกต้อง', photoBig: 'อ่านรูปไม่ได้ หรือรูปใหญ่เกินไป กรุณาเลือกรูปอื่น', sending: 'กำลังส่ง...' },
       confirmUnlink: 'ยกเลิกการรับแจ้งเตือนของนักเรียนคนนี้?', friend: 'กรุณาเพิ่มเพื่อนบัญชี LINE ของโรงเรียน ไม่เช่นนั้นจะไม่ได้รับข้อความแจ้งเตือน', addFriend: 'เพิ่มเพื่อนบัญชีโรงเรียน'
     },
     en: {
@@ -149,12 +215,22 @@
         PRIMARY_TAKEN: 'A primary parent is already registered. Please choose "Secondary parent".', SECONDARY_TAKEN: 'A secondary parent is already registered. Please choose "Primary parent".',
         CONSENT: 'Please tick the consent box first.', BUSY: 'The system is busy. Please try again.', NET: 'Could not reach the school system. Please try again.', ERROR: 'Something went wrong. Please try again.',
         FORM: 'Please enter the student ID and the 6-digit code.', CONFIG: 'This page is not configured yet. Please tell the school.', NOTOKEN: 'Could not verify you with LINE. Please open this link in the LINE app.',
-        LOGIN: 'Incorrect username or password', SFORM: 'Please enter your username and password' },
+        LOGIN: 'Incorrect username or password', SFORM: 'Please enter your username and password',
+        NOT_LINKED: 'This LINE account is not registered as a parent yet. Please register first.', DATE_RANGE: 'The dates are outside the allowed range (up to 3 school days back, 30 days ahead).',
+        NO_SCHOOL_DAY: 'The selected dates have no school days (weekend/holiday).', OVERLAP: 'There is already a leave request for this student on these dates.',
+        TOO_MANY_PENDING: 'There are already 3 requests waiting. Please wait for the teacher to review them.', PHOTO: 'Invalid photo (JPG/PNG up to about 1 MB).', PHOTO_SAVE: 'Could not save the photo. Please try again or send without a photo.',
+        NOT_FOUND: 'Leave request not found.', DECIDED: 'The teacher has already reviewed this request.', BAD_REQUEST: 'This page or the school system is out of date. Please tell the school.' },
       ok: 'Registered. You will receive a confirmation message on LINE within a few minutes.', already: 'You are already registered for this student.', unlinked: 'Removed',
       sTitle: 'Staff account', sLinkedH: 'Linked account', sUnlink: 'Unlink account', sFormH: 'Sign in with your SAMS account',
       sFormD: 'Use the same username and password as SAMS. You only need to do this once; your LINE menu will switch to the staff menu automatically.',
       sUser: 'Username', sPass: 'Password', sLogin: 'Sign in and link', sOk: 'Linked. Your LINE menu will change in a few seconds (close and reopen the chat if it does not).',
       sUnlinked: 'Account unlinked', sConfirm: 'Unlink your SAMS account from this LINE?',
+      code_: 'code', LV: { title: 'Request leave', formH: 'Request leave', child: 'Student', type: 'Leave type', sick: 'Sick leave', pers: 'Personal leave', start: 'From', end: 'To',
+        range: 'Earliest {a} · latest {b}', reason: 'Reason', reasonPh: 'e.g. fever, seeing a doctor', photo: 'Medical certificate / document photo (optional)', pick: '📎 Choose photo', pickAgain: '📎 Change photo',
+        photoD: 'The photo is kept confidential; only the homeroom teacher can view it in the school system.', submit: 'Send request', listH: 'Recent requests', none: 'No leave requests yet',
+        ok: 'Request sent. The homeroom teacher will review it and you will be notified on LINE.', cancel: 'Cancel request', cancelQ: 'Cancel this leave request?', cancelled: 'Request cancelled',
+        st: { PENDING: 'Waiting', APPROVED: 'Approved', REJECTED: 'Not approved', CANCELLED: 'Cancelled' }, days: 'school days', byTeacher: 'filed by teacher', note: 'Reason: ', withPhoto: 'photo attached',
+        needReason: 'Please enter a reason', needDate: 'Please choose valid dates', photoBig: 'Could not read the photo or it is too large. Please choose another one.', sending: 'Sending...' },
       confirmUnlink: 'Stop notifications for this student?', friend: 'Please add the school LINE account as a friend, otherwise you will not receive notifications.', addFriend: 'Add the school account'
     }
   };
@@ -172,15 +248,20 @@
     $('privacy').innerHTML = t('privacy').map(function (p) { return '<p>' + p + '</p>'; }).join('');
   }
   function showMsg(el, kind, text) { el.className = 'msg ' + kind; el.textContent = text; }
+  // [ใหม่ v3.12.1] ข้อความผิดพลาด + รหัสต่อท้าย (ช่วยโรงเรียนหาสาเหตุได้เร็ว)
+  var LIFF_VER = '3.12.1';
+  function errText(code) { code = code || 'ERROR'; return (t('e')[code] || t('e').ERROR) + ' (' + t('code_') + ': ' + code + ')'; }
+  function errOf(res) { return errText(res && res.code); }
   function fatal(text) { $('loading').classList.add('hidden'); showMsg($('fatal'), 'err', text); }
 
   function call(body) {
     body.action = 'parent';
     body.idToken = idToken;
+    body.v = LIFF_VER;
     return fetch(CFG.endpoint, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (res) {
-        if (res && (res.lang === 'en' || res.lang === 'th') && res.lang !== lang) { lang = res.lang; applyLang(); if (MODE === 'staff') applyStaffLang(); }
+        if (res && (res.lang === 'en' || res.lang === 'th') && res.lang !== lang) { lang = res.lang; applyLang(); if (MODE === 'staff') applyStaffLang(); if (MODE === 'leave') applyLeaveLang(); }
         if (res && res.school) setText('school', res.school);
         return res;
       });
@@ -202,8 +283,8 @@
         x.disabled = true;
         call({ op: 'unlink', studentId: c.id }).then(function (res) {
           if (res && res.ok) { renderChildren(res.children); showMsg($('formMsg'), 'ok', t('unlinked')); }
-          else { x.disabled = false; showMsg($('formMsg'), 'err', t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR); }
-        }).catch(function () { x.disabled = false; showMsg($('formMsg'), 'err', t('e').NET); });
+          else { x.disabled = false; showMsg($('formMsg'), 'err', errOf(res)); }
+        }).catch(function () { x.disabled = false; showMsg($('formMsg'), 'err', errText('NET')); });
       });
       row.appendChild(n); row.appendChild(x);
       box.appendChild(row);
@@ -226,9 +307,9 @@
         showMsg(msg, 'ok', res.already ? t('already') : t('ok'));
         $('sid').value = ''; $('code').value = ''; $('consent').checked = false;
       } else {
-        showMsg(msg, 'err', t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR);
+        showMsg(msg, 'err', errOf(res));
       }
-    }).catch(function () { btn.disabled = false; showMsg(msg, 'err', t('e').NET); });
+    }).catch(function () { btn.disabled = false; showMsg(msg, 'err', errText('NET')); });
   }
 
   // [ใหม่ v3.12.0] โหมดครู: ลิงก์ https://liff.line.me/<LIFF ID>?mode=staff (LIFF อาจส่งมาในพารามิเตอร์ liff.state)
@@ -238,7 +319,7 @@
       var m = p.get('mode');
       var st = p.get('liff.state');
       if (!m && st) m = new URLSearchParams(st.replace(/^[^?]*\?/, '')).get('mode');
-      return m === 'staff' ? 'staff' : 'parent';
+      return m === 'staff' ? 'staff' : m === 'leave' ? 'leave' : 'parent';
     } catch (e) { return 'parent'; }
   }
   var MODE = getMode();
@@ -256,7 +337,7 @@
     return call({ op: 'staffStatus' }).then(function (res) {
       applyStaffLang();
       $('loading').classList.add('hidden');
-      if (!res || !res.ok) { fatal(t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR); return; }
+      if (!res || !res.ok) { fatal(errOf(res)); return; }
       $('staffApp').classList.remove('hidden');
       renderStaff(res.staff);
     });
@@ -269,8 +350,8 @@
     call({ op: 'staffLogin', username: u, password: p }).then(function (res) {
       btn.disabled = false; $('sPass').value = '';
       if (res && res.ok && res.staff) { renderStaff(res.staff); showMsg(msg, 'ok', t('sOk')); }
-      else showMsg(msg, 'err', t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR);
-    }).catch(function () { btn.disabled = false; showMsg(msg, 'err', t('e').NET); });
+      else showMsg(msg, 'err', errOf(res));
+    }).catch(function () { btn.disabled = false; showMsg(msg, 'err', errText('NET')); });
   });
   $('sUnlink').addEventListener('click', function () {
     if (!window.confirm(t('sConfirm'))) return;
@@ -278,24 +359,139 @@
     call({ op: 'staffUnlink' }).then(function (res) {
       btn.disabled = false;
       if (res && res.ok) { renderStaff(null); showMsg($('staffMsg'), 'ok', t('sUnlinked')); }
-      else showMsg($('staffMsg'), 'err', t('e').ERROR);
-    }).catch(function () { btn.disabled = false; showMsg($('staffMsg'), 'err', t('e').NET); });
+      else showMsg($('staffMsg'), 'err', errOf(res));
+    }).catch(function () { btn.disabled = false; showMsg($('staffMsg'), 'err', errText('NET')); });
   });
   $('sClose').addEventListener('click', function () { try { liff.closeWindow(); } catch (e) { window.close(); } });
+
+  // ---------- [ใหม่ v3.12.1] ยื่นใบลา ----------
+  var LV = function (k) { return T[lang].LV[k]; };
+  var leaveInfo = null, photoData = '';
+  function fmtD(k) {
+    if (!k) return '';
+    var d = new Date(k + 'T00:00:00');
+    try { return d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'th-TH', { day: 'numeric', month: 'short', year: lang === 'en' ? 'numeric' : '2-digit' }); } catch (e) { return k; }
+  }
+  function applyLeaveLang() {
+    document.title = LV('title'); setText('tTitle', LV('title'));
+    ['formH', 'child', 'type', 'sick', 'start', 'end', 'reason', 'photo', 'listH'].forEach(function (k) { setText('tl' + k.charAt(0).toUpperCase() + k.slice(1), LV(k)); });
+    setText('tlPers', LV('pers')); setText('tlPhotoD', LV('photoD')); setText('lSubmit', LV('submit')); setText('lClose', t('close'));
+    setText('tlPick', photoData ? LV('pickAgain') : LV('pick'));
+    $('lReason').placeholder = LV('reasonPh');
+    if (leaveInfo) setText('tlRange', LV('range').replace('{a}', fmtD(leaveInfo.minDate)).replace('{b}', fmtD(leaveInfo.maxDate)));
+  }
+  function renderLeave(res) {
+    leaveInfo = res;
+    var sel = $('lChild'), prev = sel.value;
+    sel.innerHTML = '';
+    (res.children || []).forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.textContent = c.name + ' (' + c.room + ')'; sel.appendChild(o); });
+    if (prev) sel.value = prev;
+    ['lStart', 'lEnd'].forEach(function (id) { $(id).min = res.minDate; $(id).max = res.maxDate; });
+    if (!$('lStart').value) { $('lStart').value = res.today; $('lEnd').value = res.today; }
+    applyLeaveLang();
+    var names = {}; (res.children || []).forEach(function (c) { names[c.id] = c.name; });
+    var box = $('lList'); box.innerHTML = '';
+    if (!res.leaves || !res.leaves.length) { var p = document.createElement('div'); p.className = 'empty'; p.textContent = LV('none'); box.appendChild(p); return; }
+    res.leaves.forEach(function (l) {
+      var row = document.createElement('div'); row.className = 'lv';
+      var top = document.createElement('div');
+      var b = document.createElement('b'); b.textContent = (l.type === 'SICK' ? LV('sick') : LV('pers')) + ' ' + fmtD(l.start) + (l.end !== l.start ? ' – ' + fmtD(l.end) : '');
+      var bd = document.createElement('span'); bd.className = 'badge b-' + l.status; bd.textContent = LV('st')[l.status] || l.status;
+      top.appendChild(b); top.appendChild(bd);
+      var r = document.createElement('div'); r.className = 'r';
+      r.textContent = (names[l.sid] || l.sid) + ' · ' + l.days + ' ' + LV('days') + (l.byParent ? '' : ' · ' + LV('byTeacher')) + (l.photo ? ' · ' + LV('withPhoto') : '');
+      var rs = document.createElement('div'); rs.className = 'r'; rs.textContent = l.reason;
+      row.appendChild(top); row.appendChild(r); row.appendChild(rs);
+      if (l.note) { var n = document.createElement('div'); n.style.color = 'var(--err)'; n.textContent = LV('note') + l.note; row.appendChild(n); }
+      if (l.canCancel) {
+        var x = document.createElement('button'); x.className = 'link'; x.type = 'button'; x.style.paddingLeft = '0'; x.textContent = LV('cancel');
+        x.addEventListener('click', function () {
+          if (!window.confirm(LV('cancelQ'))) return;
+          x.disabled = true;
+          call({ op: 'leaveCancel', leaveId: l.id }).then(function (res2) {
+            if (res2 && res2.ok) { renderLeave(res2); showMsg($('leaveMsg'), 'ok', LV('cancelled')); }
+            else { x.disabled = false; showMsg($('leaveMsg'), 'err', errOf(res2)); }
+          }).catch(function () { x.disabled = false; showMsg($('leaveMsg'), 'err', errText('NET')); });
+        });
+        row.appendChild(x);
+      }
+      box.appendChild(row);
+    });
+  }
+  // ย่อรูปในเครื่องก่อนส่ง (ด้านยาวไม่เกิน 1600px, JPEG) — ประหยัดเน็ตและพื้นที่ Drive
+  function shrinkPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var out = '', sizes = [1600, 1280, 1000], q = [0.8, 0.7, 0.6];
+          for (var i = 0; i < sizes.length; i++) {
+            var sc = Math.min(1, sizes[i] / Math.max(img.width, img.height));
+            var c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+            var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+            out = c.toDataURL('image/jpeg', q[i]);
+            if (out.length < 1400000) break;
+          }
+          URL.revokeObjectURL(url);
+          if (!out || out.length >= 1400000) reject(new Error('big')); else resolve(out);
+        } catch (e) { reject(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('img')); };
+      img.src = url;
+    });
+  }
+  $('lPhoto').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    shrinkPhoto(f).then(function (d) {
+      photoData = d; $('lThumb').src = d; $('lThumb').classList.remove('hidden'); $('lPhotoX').style.display = 'inline-block'; setText('tlPick', LV('pickAgain'));
+    }).catch(function () { photoData = ''; showMsg($('leaveMsg'), 'err', LV('photoBig')); });
+    this.value = '';
+  });
+  $('lPhotoX').addEventListener('click', function () { photoData = ''; $('lThumb').classList.add('hidden'); this.style.display = 'none'; setText('tlPick', LV('pick')); });
+  $('lStart').addEventListener('change', function () { if (!$('lEnd').value || $('lEnd').value < this.value) $('lEnd').value = this.value; });
+  $('lSubmit').addEventListener('click', function () {
+    var msg = $('leaveMsg');
+    var s = $('lStart').value, e = $('lEnd').value, reason = $('lReason').value.trim();
+    var ty = document.querySelector('input[name=ltype]:checked');
+    if (!s || !e || s > e || (leaveInfo && (s < leaveInfo.minDate || e > leaveInfo.maxDate))) { showMsg(msg, 'err', LV('needDate')); return; }
+    if (!reason) { showMsg(msg, 'err', LV('needReason')); return; }
+    var btn = this; btn.disabled = true; setText('lSubmit', LV('sending'));
+    call({ op: 'leaveSubmit', studentId: $('lChild').value, type: ty ? ty.value : 'SICK', start: s, end: e, reason: reason, photo: photoData || '' }).then(function (res) {
+      btn.disabled = false; setText('lSubmit', LV('submit'));
+      if (res && res.ok) {
+        renderLeave(res); showMsg(msg, 'ok', LV('ok'));
+        $('lReason').value = ''; photoData = ''; $('lThumb').classList.add('hidden'); $('lPhotoX').style.display = 'none'; setText('tlPick', LV('pick'));
+      } else showMsg(msg, 'err', errOf(res));
+    }).catch(function () { btn.disabled = false; setText('lSubmit', LV('submit')); showMsg(msg, 'err', errText('NET')); });
+  });
+  $('lClose').addEventListener('click', function () { try { liff.closeWindow(); } catch (e) { window.close(); } });
+  function startLeave() {
+    return call({ op: 'leaveInfo' }).then(function (res) {
+      applyLeaveLang();
+      $('loading').classList.add('hidden');
+      if (!res || !res.ok) { fatal(errOf(res)); return; }
+      $('leaveApp').classList.remove('hidden');
+      renderLeave(res);
+    });
+  }
 
   function start() {
     applyLang();
     if (MODE === 'staff') applyStaffLang();
-    if (!CFG.liffId || !CFG.endpoint || /X{6,}/.test(CFG.endpoint) || !window.liff) { fatal(t('e').CONFIG); return; }
+    if (MODE === 'leave') applyLeaveLang();
+    if (!CFG.liffId || !CFG.endpoint || /X{6,}/.test(CFG.endpoint) || !window.liff) { fatal(errText('CONFIG')); return; }
     liff.init({ liffId: CFG.liffId }).then(function () {
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: window.location.href }); return; }
       idToken = liff.getIDToken() || '';
-      if (!idToken) { fatal(t('e').NOTOKEN); return; }
+      if (!idToken) { fatal(errText('NOTOKEN')); return; }
       MODE = getMode();
       if (MODE === 'staff') return startStaff();
+      if (MODE === 'leave') return startLeave();
       return call({ op: 'status' }).then(function (res) {
         $('loading').classList.add('hidden');
-        if (!res || !res.ok) { fatal(t('e')[(res && res.code) || 'ERROR'] || t('e').ERROR); return; }
+        if (!res || !res.ok) { fatal(errOf(res)); return; }
         $('app').classList.remove('hidden');
         renderChildren(res.children);
         try {
@@ -311,7 +507,7 @@
           }).catch(function () {});
         } catch (eF) {}
       });
-    }).catch(function () { fatal(t('e').NET); });
+    }).catch(function () { fatal(errText('NET')); });
   }
 
   $('submit').addEventListener('click', submit);

@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SAMS - สแกนใบหน้า</title>
+<!-- SAMS v3.15.0 — หน้าสแกนใบหน้าครู/บุคลากร (เปิดบนเครื่องสแกน) | ไม่มีข้อมูลบุคลากรหรือรหัสลับในไฟล์นี้ | ไม่ส่ง/ไม่เก็บรูปภาพ -->
+<style>
+  :root { --bg: #0B1220; --panel: #111A2E; --line: #24324F; --text: #E8EEF9; --muted: #9AA8C2; --blue: #3B82F6; --ok: #16A34A; --warn: #D97706; --err: #DC2626; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans Thai', 'Sarabun', -apple-system, 'Segoe UI', Roboto, Tahoma, sans-serif; font-size: 17px; line-height: 1.5; overflow: hidden; }
+  button, input, select { font-family: inherit; font-size: 16px; }
+  .hidden { display: none !important; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); height: 56px; }
+  header .t { flex: 1; min-width: 0; }
+  header b { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header small { color: var(--muted); font-size: 13px; }
+  #clock { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .icon { background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 10px; width: 42px; height: 42px; cursor: pointer; font-size: 19px; }
+  main { position: relative; height: calc(100% - 56px - 64px); display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; height: 100%; max-width: 100%; aspect-ratio: 4 / 3; background: #000; }
+  #stage video, #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #guide { position: absolute; left: 50%; top: 50%; width: 42%; height: 66%; transform: translate(-50%, -50%); border: 3px dashed rgba(255,255,255,.35); border-radius: 50%; pointer-events: none; transition: border-color .2s; }
+  #guide.good { border-color: rgba(59,130,246,.9); border-style: solid; }
+  #prompt { position: absolute; left: 0; right: 0; top: 14px; text-align: center; pointer-events: none; }
+  #prompt span { display: inline-block; background: rgba(11,18,32,.82); border-radius: 999px; padding: 8px 20px; font-size: 21px; font-weight: 700; }
+  #result { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(92%, 640px); border-radius: 18px; padding: 16px 22px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  #result.ok { background: var(--ok); } #result.warn { background: var(--warn); } #result.err { background: var(--err); } #result.info { background: #1E3A8A; }
+  #result .big { font-size: 30px; font-weight: 800; line-height: 1.25; }
+  #result .sub { font-size: 19px; margin-top: 4px; }
+  footer { height: 64px; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding: 0 16px; text-align: center; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--err); }
+  /* หน้าต่าง */
+  .sheet { position: fixed; inset: 0; background: rgba(3,7,18,.86); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; width: min(560px, 100%); max-height: 100%; overflow-y: auto; }
+  .box.wide { width: min(760px, 100%); }
+  .box h2 { margin: 0 0 12px; font-size: 20px; }
+  .box p { margin: 6px 0; color: var(--muted); font-size: 15px; }
+  label.f { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+  input[type=text], input[type=password], select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0B1220; color: var(--text); }
+  #pairCode { font-size: 26px; letter-spacing: 4px; text-align: center; text-transform: uppercase; font-family: 'Courier New', monospace; font-weight: 700; }
+  .btn { border: 0; border-radius: 10px; padding: 12px 16px; font-weight: 700; background: var(--blue); color: #fff; cursor: pointer; }
+  .btn.sec { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  .btn.danger { background: transparent; border: 1px solid var(--err); color: #FCA5A5; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .row .btn { flex: 1; }
+  .msg { border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
+  .msg.err { background: rgba(220,38,38,.18); color: #FCA5A5; } .msg.ok { background: rgba(22,163,74,.18); color: #86EFAC; } .msg.info { background: rgba(59,130,246,.15); color: #BFDBFE; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 15px; margin-top: 6px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .staff { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-top: 1px solid var(--line); }
+  .staff .n { flex: 1; min-width: 0; } .staff .n b { display: block; } .staff .n small { color: var(--muted); }
+  .tag { font-size: 12px; border-radius: 999px; padding: 2px 9px; margin-left: 6px; font-weight: 700; }
+  .tag.ok { background: rgba(22,163,74,.2); color: #86EFAC; } .tag.no { background: rgba(220,38,38,.2); color: #FCA5A5; }
+  #staffList { max-height: 48vh; overflow-y: auto; margin-top: 8px; }
+  .consent { background: #0B1220; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 14px; color: var(--muted); }
+  .consent p { margin: 0 0 6px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 15px; }
+  .check input { width: 20px; height: 20px; margin-top: 3px; flex: none; }
+  .steps { display: flex; gap: 6px; justify-content: center; margin: 10px 0; }
+  .steps i { width: 14px; height: 14px; border-radius: 50%; background: var(--line); display: inline-block; }
+  .steps i.done { background: var(--ok); } .steps i.cur { background: var(--blue); }
+  #enrollCapture { position: fixed; inset: 0; z-index: 11; background: rgba(3,7,18,.35); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 20px; pointer-events: none; }
+  #enrollCapture .box { pointer-events: auto; text-align: center; width: min(620px, 94%); }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: var(--bg); z-index: 20; color: var(--muted); text-align: center; padding: 20px; }
+  .spin { width: 42px; height: 42px; border: 4px solid var(--line); border-top-color: var(--blue); border-radius: 50%; animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="loading"><div class="spin"></div><div id="loadingText">กำลังโหลด...</div></div>
+
+<header>
+  <div class="t"><b id="school">SAMS</b><small id="devName"></small></div>
+  <div id="clock">--:--</div>
+  <button class="icon" id="btnFull" type="button" title="เต็มจอ" aria-label="เต็มจอ">⛶</button>
+  <button class="icon" id="btnMenu" type="button" title="ตั้งค่า" aria-label="ตั้งค่า">⚙</button>
+</header>
+<main>
+  <div id="stage">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="overlay"></canvas>
+    <div id="guide"></div>
+    <div id="prompt"><span id="promptText">มองกล้อง</span></div>
+    <div id="result" class="hidden"><div class="big" id="resBig"></div><div class="sub" id="resSub"></div></div>
+  </div>
+</main>
+<footer><span class="dot" id="netDot"></span><span id="footText">ระบบไม่บันทึกรูปภาพ — ใช้บัตร RFID ได้ตามปกติ</span></footer>
+
+<!-- จับคู่เครื่อง -->
+<div class="sheet hidden" id="pairSheet">
+  <div class="box">
+    <h2 id="tPairH">จับคู่เครื่องสแกนใบหน้า</h2>
+    <p id="tPairD">ขอรหัสจับคู่จาก Super Admin (SAMS › ตั้งค่า › การสแกน & เวลา › สแกนใบหน้า) รหัสใช้ได้ 10 นาที ครั้งเดียว</p>
+    <label class="f" for="pairCode" id="tPairCode">รหัสจับคู่</label>
+    <input type="text" id="pairCode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX">
+    <div class="row"><button class="btn" id="btnPair" type="button">จับคู่</button></div>
+    <div id="pairMsg" class="msg hidden"></div>
+  </div>
+</div>
+
+<!-- เมนูตั้งค่า -->
+<div class="sheet hidden" id="menuSheet">
+  <div class="box">
+    <h2 id="tMenuH">ตั้งค่าเครื่องนี้</h2>
+    <div class="kv"><span id="tKvDev">เครื่อง</span><span id="kvDev">-</span><span id="tKvGate">จุดสแกน</span><span id="kvGate">-</span><span id="tKvState">สถานะระบบ</span><span id="kvState">-</span><span id="tKvMode">ตรวจคนจริง</span><span id="kvLive">-</span><span id="tKvVer">เวอร์ชัน</span><span id="kvVer">-</span></div>
+    <label class="f" for="camSel" id="tCam">กล้อง</label>
+    <select id="camSel"></select>
+    <div class="row"><button class="btn" id="btnEnroll" type="button">ลงทะเบียนใบหน้า (Super Admin)</button></div>
+    <div class="row"><button class="btn sec" id="btnMenuClose" type="button">ปิด</button><button class="btn danger" id="btnUnpair" type="button">ยกเลิกการจับคู่เครื่องนี้</button></div>
+  </div>
+</div>
+
+<!-- ลงทะเบียน: เข้าสู่ระบบ -->
+<div class="sheet hidden" id="loginSheet">
+  <div class="box">
+    <h2 id="tLoginH">เข้าสู่ระบบ Super Admin</h2>
+    <p id="tLoginD">ใช้ชื่อผู้ใช้และรหัสผ่าน SAMS ของ Super Admin เพื่อลงทะเบียนใบหน้าให้ครู/บุคลากร</p>
+    <label class="f" for="lgUser" id="tUser">ชื่อผู้ใช้</label><input type="text" id="lgUser" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="f" for="lgPass" id="tPass">รหัสผ่าน</label><input type="password" id="lgPass" autocomplete="off">
+    <div class="row"><button class="btn sec" id="btnLoginCancel" type="button">ยกเลิก</button><button class="btn" id="btnLogin" type="button">เข้าสู่ระบบ</button></div>
+    <div id="loginMsg" class="msg hidden"></div>
+  </div>
+</div>
+
+<!-- ลงทะเบียน: เลือกบุคลากร -->
+<div class="sheet hidden" id="listSheet">
+  <div class="box wide">
+    <h2 id="tListH">เลือกครู/บุคลากรที่จะลงทะเบียนใบหน้า</h2>
+    <input type="text" id="staffSearch" autocomplete="off" placeholder="ค้นหาชื่อ / รหัส / แผนก">
+    <div id="staffList"></div>
+    <div class="row"><button class="btn sec" id="btnListDone" type="button">เสร็จสิ้น (ออกจากระบบ)</button></div>
+    <div id="listMsg" class="msg hidden"></div>
+  </div>
+</div>
+
+<!-- ลงทะเบียน: ยินยอม -->
+<div class="sheet hidden" id="consentSheet">
+  <div class="box">
+    <h2 id="tConsentH">ความยินยอมใช้ข้อมูลใบหน้า</h2>
+    <div class="kv"><span id="tWho">บุคลากร</span><b id="consentWho"></b></div>
+    <div class="consent" id="consentText" style="margin-top:10px"></div>
+    <label class="check"><input type="checkbox" id="consentChk"><span id="tConsentChk">ข้าพเจ้าอ่านและยินยอมตามข้อความข้างต้น</span></label>
+    <div class="row"><button class="btn sec" id="btnConsentBack" type="button">ย้อนกลับ</button><button class="btn" id="btnConsentGo" type="button">เริ่มถ่ายใบหน้า</button></div>
+  </div>
+</div>
+
+<!-- ลงทะเบียน: ถ่ายใบหน้า -->
+<div id="enrollCapture" class="hidden">
+  <div class="box">
+    <b id="capWho"></b>
+    <div class="steps" id="capSteps"></div>
+    <div id="capText" style="font-size:20px;font-weight:700"></div>
+    <div id="capMsg" class="msg hidden"></div>
+    <div class="row"><button class="btn sec" id="btnCapCancel" type="button">ยกเลิก</button><button class="btn hidden" id="btnCapRetry" type="button">ถ่ายใหม่</button></div>
+  </div>
+</div>
+
+<script src="../config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var FACE_VER = '3.15.0';
+  var CFG = window.SAMS_LIFF_CONFIG || {};
+  // ไลบรารี face-api (MIT) — ล็อกเวอร์ชัน | เปลี่ยนที่อยู่ได้ใน config.js: faceLibUrl / faceModelUrl
+  var LIB_URL = CFG.faceLibUrl || 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
+  var MODEL_URL = CFG.faceModelUrl || 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+  var LS_TOKEN = 'sams_face_token', LS_CAM = 'sams_face_cam';
+  var MIN_FACE = 0.17;      // ความกว้างใบหน้าขั้นต่ำ (สัดส่วนของภาพ) — ต้องยืนใกล้กล้อง กันจับคนเดินผ่าน
+  var LIVE_TIMEOUT = 7000;  // ms
+  var lang = 'th';
+  try { if (localStorage.getItem('sams_face_lang') === 'en') lang = 'en'; } catch (e) {}
+  var T = {
+    th: {
+      title: 'SAMS - สแกนใบหน้า', look: 'มองกล้อง', closer: 'เข้ามาใกล้อีกนิด', center: 'อยู่กลางกรอบ', live: 'กะพริบตา 1 ครั้ง หรือหันหน้าซ้าย-ขวาเล็กน้อย',
+      hold: 'นิ่งไว้สักครู่...', next: 'คนถัดไป — มองกล้อง', checking: 'กำลังตรวจสอบ...', retry: 'ลองใหม่อีกครั้ง — มองกล้อง', paused: 'ระบบสแกนใบหน้าปิดอยู่ (เปิดได้ที่ SAMS) — ใช้บัตร RFID',
+      foot: 'ระบบไม่บันทึกรูปภาพ — ใช้บัตร RFID ได้ตามปกติ', in_: 'เข้า', out_: 'ออก', late: 'มาสาย', at: 'เวลา', confirmOut: 'มองกล้องอีกครั้ง เพื่อยืนยันการออก',
+      e: { NO_MATCH: 'ไม่พบใบหน้าในระบบ — กรุณาใช้บัตร RFID', NO_ENROLLED: 'ยังไม่มีใบหน้าที่ลงทะเบียน — กรุณาใช้บัตร RFID', NO_CARD: 'ยังไม่มีเลขบัตร RFID ในระบบ — ติดต่อผู้ดูแลระบบ',
+        CARD_CONFLICT: 'เลขบัตรซ้ำกับผู้อื่น — ติดต่อผู้ดูแลระบบ', ALREADY_OUT: 'สแกนออกแล้ววันนี้', TOO_SOON: 'เพิ่งสแกนเข้า ยังสแกนออกไม่ได้', BUSY: 'ระบบกำลังประมวลผล — ลองอีกครั้ง',
+        DISABLED: 'ระบบสแกนใบหน้าปิดอยู่ — ใช้บัตร RFID', TOO_MANY: 'ลองถี่เกินไป กรุณารอสักครู่', NET: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ใช้บัตร RFID', DEVICE: 'เครื่องนี้ยังไม่ได้จับคู่ หรือถูกยกเลิกแล้ว',
+        PAIR: 'รหัสจับคู่ไม่ถูกต้องหรือหมดอายุ', TOO_MANY_DEVICES: 'จับคู่เครื่องครบจำนวนสูงสุดแล้ว', LOGIN: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', ROLE: 'เฉพาะ Super Admin เท่านั้น',
+        FORM: 'กรุณากรอกข้อมูลให้ครบ', SESSION: 'หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่', CONSENT: 'ต้องได้รับความยินยอมก่อน', NOT_FOUND: 'ไม่พบบุคลากรนี้',
+        SAMPLES: 'ภาพใบหน้าไม่ครบ กรุณาถ่ายใหม่', INCONSISTENT: 'ภาพใบหน้าไม่สม่ำเสมอ (อาจมีคนอื่นเข้ากล้อง/แสงไม่พอ) กรุณาถ่ายใหม่', DUPLICATE: 'ใบหน้านี้ลงทะเบียนเป็นบุคลากรอื่นแล้ว: ',
+        CAMERA: 'เปิดกล้องไม่ได้ — ตรวจว่าต่อกล้องแล้ว และอนุญาตให้เว็บนี้ใช้กล้อง', MODEL: 'โหลดตัวจดจำใบหน้าไม่สำเร็จ — ตรวจอินเทอร์เน็ต แล้วรีเฟรชหน้า', CONFIG: 'ยังไม่ได้ตั้งค่า endpoint ใน config.js',
+        BAD_REQUEST: 'คำขอไม่ถูกต้อง', ERROR: 'เกิดข้อผิดพลาด' },
+      code_: 'รหัส', loadingLib: 'กำลังโหลดตัวจดจำใบหน้า (ครั้งแรกประมาณ 7 MB)...', loadingCam: 'กำลังเปิดกล้อง...', on: 'เปิด', off: 'ปิด',
+      pairH: 'จับคู่เครื่องสแกนใบหน้า', pairD: 'ขอรหัสจับคู่จาก Super Admin (SAMS › ตั้งค่า › การสแกน & เวลา › สแกนใบหน้า) รหัสใช้ได้ 10 นาที ครั้งเดียว', pairCode: 'รหัสจับคู่', pair: 'จับคู่',
+      menuH: 'ตั้งค่าเครื่องนี้', kvDev: 'เครื่อง', kvGate: 'จุดสแกน', kvState: 'สถานะระบบ', kvMode: 'ตรวจคนจริง', kvVer: 'เวอร์ชัน', cam: 'กล้อง', enroll: 'ลงทะเบียนใบหน้า (Super Admin)',
+      close: 'ปิด', unpair: 'ยกเลิกการจับคู่เครื่องนี้', unpairQ: 'ยกเลิกการจับคู่เครื่องนี้? ต้องขอรหัสจับคู่ใหม่จาก Super Admin', camN: 'กล้อง ',
+      loginH: 'เข้าสู่ระบบ Super Admin', loginD: 'ใช้ชื่อผู้ใช้และรหัสผ่าน SAMS ของ Super Admin เพื่อลงทะเบียนใบหน้าให้ครู/บุคลากร', user: 'ชื่อผู้ใช้', pass: 'รหัสผ่าน', cancel: 'ยกเลิก', login: 'เข้าสู่ระบบ',
+      listH: 'เลือกครู/บุคลากรที่จะลงทะเบียนใบหน้า', search: 'ค้นหาชื่อ / รหัส / แผนก', done: 'เสร็จสิ้น (ออกจากระบบ)', enrolled: 'ลงทะเบียนแล้ว', noCard: 'ไม่มีบัตร RFID', choose: 'ลงทะเบียน', redo: 'ลงทะเบียนใหม่',
+      consentH: 'ความยินยอมใช้ข้อมูลใบหน้า', who: 'บุคลากร', consentChk: 'ข้าพเจ้าอ่านและยินยอมตามข้อความข้างต้น', back: 'ย้อนกลับ', go: 'เริ่มถ่ายใบหน้า',
+      consent: ['โรงเรียนจะเก็บ "รหัสใบหน้า" ของท่าน (ตัวเลขที่คำนวณจากใบหน้า ไม่ใช่รูปภาพ) ซึ่งเป็นข้อมูลชีวภาพตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 มาตรา 26',
+        'ใช้เพื่อลงเวลาเข้า-ออกงานในระบบ SAMS เท่านั้น ข้อมูลถูกเข้ารหัส เข้าถึงได้เฉพาะระบบ และไม่เปิดเผยแก่บุคคลภายนอก',
+        'การให้ความยินยอมเป็นความสมัครใจ ท่านใช้บัตร RFID แทนได้เสมอ และถอนความยินยอมได้ทุกเมื่อโดยแจ้งผู้ดูแลระบบ ซึ่งจะลบข้อมูลทันที',
+        'ข้อมูลจะถูกลบเมื่อท่านพ้นจากการเป็นบุคลากรของโรงเรียน'],
+      capSteps: ['มองตรงที่กล้อง', 'หันหน้าไปด้านหนึ่งเล็กน้อย', 'หันหน้าไปอีกด้านเล็กน้อย', 'มองตรง แล้วยิ้มเล็กน้อย', 'มองตรงที่กล้องอีกครั้ง'], capSave: 'กำลังบันทึก...',
+      capOk: 'ลงทะเบียนใบหน้าสำเร็จ: ', retake: 'ถ่ายใหม่'
+    },
+    en: {
+      title: 'SAMS - Face scan', look: 'Look at the camera', closer: 'Come a little closer', center: 'Move into the frame', live: 'Blink once, or turn your head slightly left and right',
+      hold: 'Hold still...', next: 'Next person — look at the camera', checking: 'Checking...', retry: 'Try again — look at the camera', paused: 'Face scan is turned off (enable it in SAMS) — please use your RFID card',
+      foot: 'No photos are stored — RFID cards work as usual', in_: 'IN', out_: 'OUT', late: 'Late', at: 'at', confirmOut: 'Look at the camera again to confirm check-out',
+      e: { NO_MATCH: 'Face not recognised — please use your RFID card', NO_ENROLLED: 'No faces enrolled yet — please use your RFID card', NO_CARD: 'No RFID card number on file — contact the administrator',
+        CARD_CONFLICT: 'Card number is shared with someone else — contact the administrator', ALREADY_OUT: 'Already checked out today', TOO_SOON: 'Just checked in — check-out is not available yet', BUSY: 'System busy — please try again',
+        DISABLED: 'Face scan is turned off — please use your RFID card', TOO_MANY: 'Too many attempts, please wait', NET: 'Cannot reach the server — please use your RFID card', DEVICE: 'This device is not paired or has been revoked',
+        PAIR: 'Pairing code is wrong or has expired', TOO_MANY_DEVICES: 'Maximum number of devices reached', LOGIN: 'Wrong username or password', ROLE: 'Super Admin only',
+        FORM: 'Please fill in all fields', SESSION: 'Session expired, please sign in again', CONSENT: 'Consent is required', NOT_FOUND: 'Staff member not found',
+        SAMPLES: 'Not enough face samples, please retake', INCONSISTENT: 'Face samples are inconsistent (someone else in view or poor light), please retake', DUPLICATE: 'This face is already enrolled as: ',
+        CAMERA: 'Cannot open the camera — check it is connected and allowed for this site', MODEL: 'Could not load the face recogniser — check the internet and reload', CONFIG: 'endpoint is not set in config.js',
+        BAD_REQUEST: 'Invalid request', ERROR: 'Something went wrong' },
+      code_: 'code', loadingLib: 'Loading face recogniser (about 7 MB the first time)...', loadingCam: 'Opening camera...', on: 'On', off: 'Off',
+      pairH: 'Pair this face scanner', pairD: 'Ask the Super Admin for a pairing code (SAMS › Settings › Scanning & time › Face scan). The code works once, for 10 minutes.', pairCode: 'Pairing code', pair: 'Pair',
+      menuH: 'Device settings', kvDev: 'Device', kvGate: 'Gate', kvState: 'Status', kvMode: 'Liveness check', kvVer: 'Version', cam: 'Camera', enroll: 'Enrol faces (Super Admin)',
+      close: 'Close', unpair: 'Unpair this device', unpairQ: 'Unpair this device? A new pairing code from the Super Admin will be needed.', camN: 'Camera ',
+      loginH: 'Super Admin sign-in', loginD: 'Use the Super Admin SAMS username and password to enrol staff faces.', user: 'Username', pass: 'Password', cancel: 'Cancel', login: 'Sign in',
+      listH: 'Choose a staff member to enrol', search: 'Search name / ID / department', done: 'Done (sign out)', enrolled: 'Enrolled', noCard: 'No RFID card', choose: 'Enrol', redo: 'Re-enrol',
+      consentH: 'Consent to use face data', who: 'Staff', consentChk: 'I have read and agree to the above', back: 'Back', go: 'Start capture',
+      consent: ['The school will keep your "face code" (numbers calculated from your face, not a photo). This is biometric data under section 26 of the Thai Personal Data Protection Act B.E. 2562.',
+        'It is used only to record staff check-in/out in SAMS. It is encrypted, only the system can access it, and it is never shared with outsiders.',
+        'Consent is voluntary. You can always use your RFID card instead, and you may withdraw consent at any time by telling the administrator, who will delete the data immediately.',
+        'The data is deleted when you leave the school.'],
+      capSteps: ['Look straight at the camera', 'Turn your head slightly to one side', 'Turn your head slightly to the other side', 'Look straight and smile a little', 'Look straight at the camera again'], capSave: 'Saving...',
+      capOk: 'Face enrolled: ', retake: 'Retake'
+    }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var t = function (k) { return T[lang][k]; };
+  function errText(code, extra) { code = code || 'ERROR'; return (t('e')[code] || t('e').ERROR) + (extra || '') + ' (' + t('code_') + ': ' + code + ')'; }
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+  function msg(id, kind, text) { var el = $(id); el.className = 'msg ' + kind; el.textContent = text; }
+  function setText(id, v) { var el = $(id); if (el) el.textContent = v; }
+
+  function applyLang() {
+    document.documentElement.lang = lang; document.title = t('title');
+    setText('footText', t('foot')); setText('tPairH', t('pairH')); setText('tPairD', t('pairD')); setText('tPairCode', t('pairCode')); setText('btnPair', t('pair'));
+    setText('tMenuH', t('menuH')); setText('tKvDev', t('kvDev')); setText('tKvGate', t('kvGate')); setText('tKvState', t('kvState')); setText('tKvMode', t('kvMode')); setText('tKvVer', t('kvVer'));
+    setText('tCam', t('cam')); setText('btnEnroll', t('enroll')); setText('btnMenuClose', t('close')); setText('btnUnpair', t('unpair'));
+    setText('tLoginH', t('loginH')); setText('tLoginD', t('loginD')); setText('tUser', t('user')); setText('tPass', t('pass')); setText('btnLoginCancel', t('cancel')); setText('btnLogin', t('login'));
+    setText('tListH', t('listH')); $('staffSearch').placeholder = t('search'); setText('btnListDone', t('done'));
+    setText('tConsentH', t('consentH')); setText('tWho', t('who')); setText('tConsentChk', t('consentChk')); setText('btnConsentBack', t('back')); setText('btnConsentGo', t('go'));
+    setText('btnCapCancel', t('cancel')); setText('btnCapRetry', t('retake'));
+    $('consentText').innerHTML = ''; t('consent').forEach(function (p) { var el = document.createElement('p'); el.textContent = p; $('consentText').appendChild(el); });
+  }
+
+  // ---------- เซิร์ฟเวอร์ ----------
+  var token = '';
+  try { token = localStorage.getItem(LS_TOKEN) || ''; } catch (e) {}
+  var cfg = { enabled: false, liveness: true }, dev = null, session = '';
+  var clientIp = '', ipAt = 0;
+  function refreshIp() {
+    if (Date.now() - ipAt < 600000) return;
+    ipAt = Date.now();
+    fetch('https://api.ipify.org?format=json').then(function (r) { return r.json(); }).then(function (d) { if (d && d.ip) clientIp = String(d.ip); }).catch(function () {});
+  }
+  function call(body) {
+    body.action = 'face'; body.v = FACE_VER;
+    if (!body.token) body.token = token;
+    return fetch(CFG.endpoint, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (res) {
+        $('netDot').className = 'dot on';
+        if (res && (res.lang === 'en' || res.lang === 'th') && res.lang !== lang) { lang = res.lang; applyLang(); try { localStorage.setItem('sams_face_lang', lang); } catch (e) {} }
+        if (res && res.school) setText('school', res.school);
+        if (res && res.code === 'DEVICE' && body.op !== 'pair') { forgetDevice(); }
+        return res;
+      }, function (err) { $('netDot').className = 'dot off'; throw err; });
+  }
+  function forgetDevice() {
+    token = ''; dev = null;
+    try { localStorage.removeItem(LS_TOKEN); } catch (e) {}
+    setText('devName', '');
+    show('pairSheet', true);
+  }
+  function loadConfig() {
+    if (!token) { show('pairSheet', true); return Promise.resolve(); }
+    return call({ op: 'config' }).then(function (res) {
+      if (!res || !res.ok) return;
+      cfg.enabled = !!res.enabled; cfg.liveness = !!res.liveness; dev = res.device;
+      setText('devName', dev.name + ' · Gate ' + dev.gate);
+      renderMenu();
+    }).catch(function () {});
+  }
+
+  // ---------- จับคู่ ----------
+  $('pairCode').addEventListener('input', function () {
+    var v = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 8);
+    this.value = v.length > 4 ? v.substring(0, 4) + '-' + v.substring(4) : v;
+  });
+  $('btnPair').addEventListener('click', function () {
+    var code = $('pairCode').value.replace(/[^A-Za-z0-9]/g, '');
+    if (code.length !== 8) { msg('pairMsg', 'err', errText('PAIR')); return; }
+    var b = this; b.disabled = true;
+    call({ op: 'pair', code: code, token: '-' }).then(function (res) {
+      b.disabled = false;
+      if (!res || !res.ok) { msg('pairMsg', 'err', errText(res && res.code)); return; }
+      token = res.token;
+      try { localStorage.setItem(LS_TOKEN, token); } catch (e) {}
+      $('pairCode').value = ''; show('pairMsg', false); show('pairSheet', false);
+      loadConfig();
+    }).catch(function () { b.disabled = false; msg('pairMsg', 'err', errText('NET')); });
+  });
+
+  // ---------- เมนู ----------
+  function renderMenu() {
+    setText('kvDev', dev ? dev.name : '-'); setText('kvGate', dev ? dev.gate : '-');
+    setText('kvState', cfg.enabled ? t('on') : t('off')); setText('kvLive', cfg.liveness ? t('on') : t('off')); setText('kvVer', FACE_VER);
+  }
+  $('btnMenu').addEventListener('click', function () { renderMenu(); listCameras(); show('menuSheet', true); });
+  $('btnMenuClose').addEventListener('click', function () { show('menuSheet', false); });
+  $('btnUnpair').addEventListener('click', function () { if (window.confirm(t('unpairQ'))) { show('menuSheet', false); forgetDevice(); } });
+  $('btnFull').addEventListener('click', function () {
+    try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {}
+  });
+  setInterval(function () {
+    var d = new Date();
+    setText('clock', ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2));
+  }, 1000);
+
+  // ---------- กล้อง ----------
+  var video = $('video'), overlay = $('overlay'), stream = null;
+  function listCameras() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    navigator.mediaDevices.enumerateDevices().then(function (list) {
+      var cams = list.filter(function (d) { return d.kind === 'videoinput'; });
+      var sel = $('camSel'), cur = '';
+      try { cur = localStorage.getItem(LS_CAM) || ''; } catch (e) {}
+      sel.innerHTML = '';
+      cams.forEach(function (c, i) {
+        var o = document.createElement('option'); o.value = c.deviceId; o.textContent = c.label || (t('camN') + (i + 1));
+        if (c.deviceId === cur) o.selected = true;
+        sel.appendChild(o);
+      });
+    }).catch(function () {});
+  }
+  $('camSel').addEventListener('change', function () {
+    try { localStorage.setItem(LS_CAM, this.value); } catch (e) {}
+    startCamera().catch(function () { prompt_(errText('CAMERA')); });
+  });
+  function startCamera() {
+    if (stream) { stream.getTracks().forEach(function (tr) { tr.stop(); }); stream = null; }
+    var cam = '';
+    try { cam = localStorage.getItem(LS_CAM) || ''; } catch (e) {}
+    var c = { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' };
+    if (cam) c.deviceId = { exact: cam };
+    var open = function (cons) { return navigator.mediaDevices.getUserMedia({ video: cons, audio: false }); };
+    return open(c).catch(function (e) { if (cam) { delete c.deviceId; return open(c); } throw e; }).then(function (s) {
+      stream = s; video.srcObject = s;
+      return new Promise(function (res) { if (video.readyState >= 2) res(); else video.onloadeddata = function () { res(); }; });
+    }).then(function () { return video.play().catch(function () {}); });
+  }
+
+  // ---------- เรขาคณิตของใบหน้า ----------
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function ear(p) { return (dist(p[1], p[5]) + dist(p[2], p[4])) / (2 * dist(p[0], p[3]) || 1); }
+  function faceInfo(det) {
+    var box = det.detection.box, pts = det.landmarks.positions;
+    var vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+    var l = pts.slice(36, 42), r = pts.slice(42, 48);
+    var mid = { x: (pts[36].x + pts[45].x) / 2, y: (pts[36].y + pts[45].y) / 2 };
+    var iod = dist(pts[36], pts[45]) || 1;
+    return {
+      box: box, score: det.detection.score, size: box.width / vw,
+      cx: (box.x + box.width / 2) / vw, cy: (box.y + box.height / 2) / vh,
+      ear: (ear(l) + ear(r)) / 2, yaw: (pts[30].x - mid.x) / iod
+    };
+  }
+  function iou(a, b) {
+    if (!a || !b) return 0;
+    var x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y), x2 = Math.min(a.x + a.width, b.x + b.width), y2 = Math.min(a.y + a.height, b.y + b.height);
+    var i = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+    return i / (a.width * a.height + b.width * b.height - i || 1);
+  }
+  function drawBox(info, color) {
+    var w = overlay.width = video.videoWidth || 640, h = overlay.height = video.videoHeight || 480;
+    var g = overlay.getContext('2d'); g.clearRect(0, 0, w, h);
+    if (!info) return;
+    g.strokeStyle = color; g.lineWidth = Math.max(3, w / 220);
+    g.strokeRect(info.box.x, info.box.y, info.box.width, info.box.height);
+  }
+  function prompt_(text) { setText('promptText', text); $('prompt').classList.toggle('hidden', !text); }
+
+  // ---------- เสียง ----------
+  var actx = null;
+  function beep(ok) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = ok ? 880 : 300; g.gain.value = 0.08; o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + (ok ? 0.15 : 0.35));
+    } catch (e) {}
+  }
+
+  // ---------- ผลลัพธ์ ----------
+  var holdUntil = 0, needLeave = false, resTimer = null;
+  function showResult(kind, big, sub, ms, mustLeave) {
+    var el = $('result'); el.className = kind; setText('resBig', big); setText('resSub', sub || '');
+    holdUntil = Date.now() + ms; needLeave = !!mustLeave;
+    clearTimeout(resTimer); resTimer = setTimeout(function () { el.classList.add('hidden'); }, ms);
+  }
+  function handleScan(res) {
+    var nm = function () { return (lang === 'en' && res.nameEn) ? res.nameEn : (res.name || ''); };
+    if (res && res.ok) {
+      beep(true);
+      var late = res.status === 'LATE';
+      showResult(late ? 'warn' : 'ok', (res.scanType === 'OUT' ? t('out_') : t('in_')) + ' · ' + nm(), t('at') + ' ' + String(res.time || '').substring(0, 5) + (late ? ' · ' + t('late') : ''), 3500, true);
+      return;
+    }
+    var code = (res && res.code) || 'ERROR';
+    if (code === 'CONFIRM_OUT') { beep(true); showResult('info', nm(), t('confirmOut'), 1600, false); return; }
+    beep(false);
+    if (code === 'ALREADY_OUT' || code === 'TOO_SOON') { showResult('warn', nm(), (lang === 'th' && res.message) ? res.message : errText(code), 4000, true); return; }
+    if (code === 'DISABLED') { cfg.enabled = false; }
+    showResult('err', nm() || errText(code), nm() ? errText(code) : '', 3000, true);
+  }
+
+  // ---------- ลูปสแกน ----------
+  var faceapi = null, opts = null, optsEnroll = null, busy = false, mode = 'scan';
+  var track = null; // { box, lastSeen, phase, t0, earOpen, yaw0, blinkDown, turned, descs:[] }
+  function resetTrack() { track = null; }
+  function avg(list) {
+    var out = new Array(128).fill(0);
+    list.forEach(function (d) { for (var i = 0; i < 128; i++) out[i] += d[i] / list.length; });
+    return out.map(function (x) { return Math.round(x * 100000) / 100000; });
+  }
+  function loop() {
+    if (busy || document.hidden || !faceapi || video.readyState < 2) { setTimeout(loop, 200); return; }
+    busy = true;
+    var step = mode === 'enroll' ? enrollTick : scanTick;
+    step().catch(function () {}).then(function () { busy = false; setTimeout(loop, 60); });
+  }
+  function scanTick() {
+    if (!token || !dev) { prompt_(t('look')); drawBox(null); return Promise.resolve(); }
+    if (!cfg.enabled) { prompt_(t('paused')); drawBox(null); return Promise.resolve(); }
+    var now = Date.now();
+    var wantDesc = !!(track && track.phase === 'capture');
+    var q = faceapi.detectSingleFace(video, opts).withFaceLandmarks();
+    if (wantDesc) q = q.withFaceDescriptor();
+    return q.then(function (det) {
+      if (!det) {
+        drawBox(null);
+        if (track && now - track.lastSeen > 700) resetTrack();
+        if (!track) { needLeave = false; if (now >= holdUntil) prompt_(t('look')); }
+        return;
+      }
+      var f = faceInfo(det);
+      if (now < holdUntil || needLeave) { // รอผลก่อนหน้า / รอให้คนเดิมออกจากกล้อง
+        drawBox(f, 'rgba(255,255,255,.4)');
+        prompt_(now < holdUntil ? '' : t('next'));
+        if (needLeave && now >= holdUntil + 5000) needLeave = false; // ยืนอยู่นานเกิน = ให้ลองใหม่ได้
+        if (track) track.lastSeen = now;
+        return;
+      }
+      if (f.size < MIN_FACE) { resetTrack(); drawBox(f, '#F59E0B'); prompt_(t('closer')); $('guide').className = ''; return; }
+      if (f.cx < 0.2 || f.cx > 0.8 || f.cy < 0.15 || f.cy > 0.85 || f.score < 0.6) { resetTrack(); drawBox(f, '#F59E0B'); prompt_(t('center')); $('guide').className = ''; return; }
+      $('guide').className = 'good';
+      if (!track || iou(track.box, f.box) < 0.3) track = { phase: cfg.liveness ? 'live' : 'capture', t0: now, earOpen: f.ear, yaw0: f.yaw, blinkDown: false, turned: false, descs: [] };
+      track.box = f.box; track.lastSeen = now;
+      drawBox(f, '#3B82F6');
+      if (track.phase === 'live') {
+        prompt_(t('live'));
+        track.earOpen = Math.max(track.earOpen * 0.98, f.ear); // ค่าตาเปิด (ค่อยๆ ปรับ)
+        if (f.ear < Math.min(0.23, track.earOpen * 0.72)) track.blinkDown = true;
+        var dy = Math.abs(f.yaw - track.yaw0);
+        if (dy > 0.12) track.turned = true;
+        var blinked = track.blinkDown && f.ear > track.earOpen * 0.85;
+        var turnedBack = track.turned && dy < 0.07;
+        if (blinked || turnedBack) { track.phase = 'capture'; track.descs = []; }
+        else if (now - track.t0 > LIVE_TIMEOUT) { track.t0 = now; track.blinkDown = false; track.turned = false; track.yaw0 = f.yaw; prompt_(t('retry')); }
+        return;
+      }
+      // เก็บรหัสใบหน้า 3 ภาพ (หน้าตรง ตาเปิด) แล้วส่งค่าเฉลี่ย
+      prompt_(t('hold'));
+      if (det.descriptor && Math.abs(f.yaw - track.yaw0) < 0.1 && f.ear > 0.18) track.descs.push(det.descriptor);
+      if (track.descs.length < 3) return;
+      var d = avg(track.descs);
+      track.phase = 'sent';
+      prompt_(t('checking'));
+      refreshIp();
+      return call({ op: 'scan', descriptor: d, ip: clientIp }).then(function (res) {
+        handleScan(res);
+        resetTrack();
+      }, function () { beep(false); showResult('err', errText('NET'), '', 3000, true); resetTrack(); });
+    });
+  }
+
+  // ---------- ลงทะเบียน ----------
+  var enr = null; // { staff, step, descs, firstSide, stable }
+  function openLogin() { show('menuSheet', false); show('loginMsg', false); $('lgPass').value = ''; show('loginSheet', true); setTimeout(function () { $('lgUser').focus(); }, 50); }
+  $('btnEnroll').addEventListener('click', function () { if (session) loadStaff(); else openLogin(); });
+  $('btnLoginCancel').addEventListener('click', function () { show('loginSheet', false); });
+  $('lgPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnLogin').click(); });
+  $('btnLogin').addEventListener('click', function () {
+    var u = $('lgUser').value.trim(), p = $('lgPass').value;
+    if (!u || !p) { msg('loginMsg', 'err', errText('FORM')); return; }
+    var b = this; b.disabled = true;
+    call({ op: 'login', username: u, password: p }).then(function (res) {
+      b.disabled = false; $('lgPass').value = '';
+      if (!res || !res.ok) { msg('loginMsg', 'err', errText(res && res.code)); return; }
+      session = res.session; show('loginSheet', false); loadStaff();
+    }).catch(function () { b.disabled = false; msg('loginMsg', 'err', errText('NET')); });
+  });
+  var staffAll = [];
+  function sessionLost(res) { if (res && res.code === 'SESSION') { session = ''; show('listSheet', false); show('consentSheet', false); openLogin(); msg('loginMsg', 'err', errText('SESSION')); return true; } return false; }
+  function loadStaff() {
+    show('menuSheet', false); show('listSheet', true); show('listMsg', false);
+    $('staffList').innerHTML = '<p>...</p>';
+    call({ op: 'enrollList', session: session }).then(function (res) {
+      if (sessionLost(res)) return;
+      if (!res || !res.ok) { msg('listMsg', 'err', errText(res && res.code)); return; }
+      staffAll = res.staff || []; renderStaff();
+    }).catch(function () { msg('listMsg', 'err', errText('NET')); });
+  }
+  function renderStaff() {
+    var q = $('staffSearch').value.trim().toLowerCase(), box = $('staffList');
+    box.innerHTML = '';
+    staffAll.filter(function (s) { return !q || (s.name + ' ' + s.id + ' ' + s.dept).toLowerCase().indexOf(q) !== -1; }).forEach(function (s) {
+      var row = document.createElement('div'); row.className = 'staff';
+      var n = document.createElement('div'); n.className = 'n';
+      var b = document.createElement('b'); b.textContent = s.name;
+      if (s.enrolledAt) { var tg = document.createElement('span'); tg.className = 'tag ok'; tg.textContent = t('enrolled'); b.appendChild(tg); }
+      if (!s.hasCard) { var tn = document.createElement('span'); tn.className = 'tag no'; tn.textContent = t('noCard'); b.appendChild(tn); }
+      var sm = document.createElement('small'); sm.textContent = s.id + (s.dept ? ' · ' + s.dept : '') + (s.enrolledAt ? ' · ' + s.enrolledAt : '');
+      n.appendChild(b); n.appendChild(sm);
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn' + (s.enrolledAt ? ' sec' : '');
+      btn.textContent = s.enrolledAt ? t('redo') : t('choose'); btn.disabled = !s.hasCard;
+      btn.addEventListener('click', function () { openConsent(s); });
+      row.appendChild(n); row.appendChild(btn); box.appendChild(row);
+    });
+  }
+  $('staffSearch').addEventListener('input', renderStaff);
+  $('btnListDone').addEventListener('click', function () {
+    if (session) call({ op: 'logout', session: session }).catch(function () {});
+    session = ''; show('listSheet', false);
+  });
+  function openConsent(s) {
+    enr = { staff: s }; $('consentChk').checked = false; setText('consentWho', s.name + ' (' + s.id + ')');
+    show('listSheet', false); show('consentSheet', true);
+  }
+  $('btnConsentBack').addEventListener('click', function () { show('consentSheet', false); show('listSheet', true); });
+  $('btnConsentGo').addEventListener('click', function () {
+    if (!$('consentChk').checked) { window.alert(errText('CONSENT')); return; }
+    show('consentSheet', false); startCapture();
+  });
+  function startCapture() {
+    enr.step = 0; enr.descs = []; enr.firstSide = 0; enr.stable = 0; enr.saving = false;
+    setText('capWho', enr.staff.name); show('capMsg', false); show('btnCapRetry', false);
+    show('enrollCapture', true); $('result').classList.add('hidden'); mode = 'enroll'; renderCap();
+  }
+  function renderCap() {
+    var steps = t('capSteps'), box = $('capSteps'); box.innerHTML = '';
+    for (var i = 0; i < steps.length; i++) { var d = document.createElement('i'); d.className = i < enr.step ? 'done' : i === enr.step ? 'cur' : ''; box.appendChild(d); }
+    setText('capText', enr.step < steps.length ? steps[enr.step] : t('capSave'));
+    prompt_(enr.step < steps.length ? steps[enr.step] : t('capSave'));
+  }
+  function endCapture(backToList) {
+    mode = 'scan'; show('enrollCapture', false); resetTrack(); prompt_(t('look'));
+    if (backToList) loadStaff();
+  }
+  $('btnCapCancel').addEventListener('click', function () { endCapture(true); });
+  $('btnCapRetry').addEventListener('click', function () { startCapture(); });
+  function poseOk(step, f) {
+    if (step === 1 || step === 2) {
+      if (Math.abs(f.yaw) < 0.08 || Math.abs(f.yaw) > 0.4) return false;
+      var side = f.yaw > 0 ? 1 : -1;
+      if (step === 1) return true;
+      return side !== enr.firstSide;
+    }
+    return Math.abs(f.yaw) < 0.07;
+  }
+  function enrollTick() {
+    if (!enr || enr.saving || enr.step >= 5) { drawBox(null); return Promise.resolve(); }
+    return faceapi.detectSingleFace(video, optsEnroll).withFaceLandmarks().withFaceDescriptor().then(function (det) {
+      if (!det) { drawBox(null); enr.stable = 0; return; }
+      var f = faceInfo(det);
+      var good = f.score >= 0.8 && f.size >= MIN_FACE && f.ear > 0.18 && poseOk(enr.step, f);
+      drawBox(f, good ? '#16A34A' : '#F59E0B');
+      enr.stable = good ? enr.stable + 1 : 0;
+      if (enr.stable < 3) return;
+      enr.stable = 0;
+      if (enr.step === 1) enr.firstSide = f.yaw > 0 ? 1 : -1;
+      enr.descs.push(Array.prototype.map.call(det.descriptor, function (x) { return Math.round(x * 100000) / 100000; }));
+      beep(true);
+      enr.step++; renderCap();
+      if (enr.step < 5) return;
+      enr.saving = true;
+      return call({ op: 'enroll', session: session, staffId: enr.staff.id, consent: true, descriptors: enr.descs }).then(function (res) {
+        if (sessionLost(res)) { endCapture(false); return; }
+        if (res && res.ok) {
+          msg('capMsg', 'ok', t('capOk') + (res.name || enr.staff.name));
+          setTimeout(function () { endCapture(true); }, 1800);
+          return;
+        }
+        enr.saving = false;
+        msg('capMsg', 'err', errText(res && res.code, res && res.other ? res.other : ''));
+        show('btnCapRetry', true);
+      }, function () { enr.saving = false; msg('capMsg', 'err', errText('NET')); show('btnCapRetry', true); });
+    });
+  }
+
+  // ---------- เริ่มทำงาน ----------
+  function fatal(text) { setText('loadingText', text); $('loading').querySelector('.spin').classList.add('hidden'); }
+  function loadScript(src) {
+    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  function boot() {
+    applyLang();
+    if (!CFG.endpoint || CFG.endpoint.indexOf('XXXX') !== -1) { fatal(errText('CONFIG')); return; }
+    var cfgP = loadConfig();
+    setText('loadingText', t('loadingLib'));
+    loadScript(LIB_URL).then(function () {
+      faceapi = window.faceapi;
+      if (!faceapi) throw new Error('lib');
+      var be = faceapi.tf && faceapi.tf.setBackend ? faceapi.tf.setBackend('webgl').catch(function () { return false; }) : Promise.resolve();
+      return be.then(function () { return faceapi.tf && faceapi.tf.ready ? faceapi.tf.ready() : null; }).then(function () {
+        return Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        ]);
+      });
+    }).then(function () {
+      opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+      optsEnroll = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
+      setText('loadingText', t('loadingCam'));
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { cam: true };
+      return startCamera().catch(function () { throw { cam: true }; });
+    }).then(function () {
+      return cfgP;
+    }).then(function () {
+      refreshIp();
+      show('loading', false);
+      listCameras();
+      loop();
+      setInterval(function () { if (token && mode === 'scan') loadConfig(); }, 60000); // รับการเปิด/ปิดจาก SAMS ภายใน 1 นาที
+    }).catch(function (e) {
+      faceapi = faceapi && opts ? faceapi : null;
+      fatal(errText(e && e.cam ? 'CAMERA' : 'MODEL'));
+    });
+  }
+  window.__samsFace = { state: function () { return { mode: mode, track: track, cfg: cfg, dev: dev, token: !!token, session: !!session, enr: enr }; } };
+  boot();
+})();
+</script>
+</body>
+</html>

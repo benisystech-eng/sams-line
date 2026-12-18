@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>SAMS - จุดสแกน บัตร + ใบหน้า</title>
-<!-- SAMS v3.16.0 — หน้าสแกนรวม: บัตร RFID (ทุกคน) + ใบหน้า (เฉพาะครู/บุคลากร) | ไม่มีข้อมูลบุคลากรหรือรหัสลับในไฟล์นี้ | ไม่ส่ง/ไม่เก็บรูปภาพ -->
+<!-- SAMS v3.17.0 — หน้าสแกนรวม: บัตร RFID (ทุกคน) + ใบหน้า (เฉพาะครู/บุคลากร) | ไม่มีข้อมูลบุคลากรหรือรหัสลับในไฟล์นี้ | ไม่ส่ง/ไม่เก็บรูปภาพ -->
 <style>
   :root { --bg: #F3F5F9; --surface: #FFFFFF; --line: #E2E8F0; --text: #0F172A; --muted: #475569; --blue: #2563EB; --blue-soft: #E8EEFB;
           --ok: #16A34A; --late: #D97706; --out: #0369A1; --warn: #B45309; --err: #DC2626; --info: #1E40AF; --cam: #0B1220; }
@@ -15,7 +15,11 @@
   button, input, select { font-family: inherit; font-size: 16px; }
   .hidden { display: none !important; }
   header { flex: none; height: 70px; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .logo { width: 44px; height: 44px; border-radius: 10px; background: var(--blue-soft); color: var(--blue); display: flex; align-items: center; justify-content: center; flex: none; }
+  .logo { width: 48px; height: 48px; border-radius: 10px; background: var(--blue-soft); color: var(--blue); display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; transition: transform .2s; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; pointer-events: none; }
+  .logo.press { transform: scale(.9); box-shadow: 0 0 0 4px rgba(37,99,235,.25); transition: transform 3s linear, box-shadow .2s; }
+  .icon.snd { border-color: var(--blue); color: var(--blue); }
+  .icon.snd.mute { border-color: #94A3B8; color: #64748B; }
   header .t { flex: 1; min-width: 0; }
   header b { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   header small { display: block; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -70,6 +74,7 @@
   .status { display: flex; gap: 8px; align-items: flex-start; border-radius: 12px; padding: 10px 14px; font-size: 14px; background: #ECFDF3; color: #15803D; }
   .status.off { background: #FEF2F2; color: #B91C1C; } .status.q { background: #FFFBEB; color: #92400E; }
   .status i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; margin-top: 6px; flex: none; }
+  body.enroll-mode aside, body.enroll-mode #gateChip, body.enroll-mode #btnSound, body.enroll-mode #camFoot { display: none !important; }
   @media (orientation: portrait) { .wrap { flex-direction: column; } #stage { flex: 0 0 58%; } aside { flex: 1 1 auto; } }
   @media (max-width: 760px) { #clock { font-size: 22px; } .chip { display: none; } }
   /* หน้าต่าง */
@@ -110,12 +115,13 @@
 </head>
 <body>
 <header>
-  <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9l9-6 9 6v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path><path d="M9 21V12h6v9"></path></svg></div>
+  <div class="logo" id="logoBox"><img id="logoImg" alt="" class="hidden"><svg id="logoFb" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9l9-6 9 6v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path><path d="M9 21V12h6v9"></path></svg></div>
   <div class="t"><b id="school">SAMS</b><small id="subLine"></small></div>
   <div id="clock">--:--:--</div>
   <div class="chip" id="gateChip">Gate -</div>
+  <button class="icon snd" id="btnSound" type="button" aria-label="เสียงแจ้งผล" title="เสียงแจ้งผล"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4z"></path><path id="sndWave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"></path><path id="sndMute" d="M16 9l6 6M22 9l-6 6" style="display:none"></path></svg></button>
+  <button class="icon" id="btnFull" type="button" aria-label="เต็มจอ" title="เต็มจอ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg></button>
   <div class="lang" role="group" aria-label="ภาษา / Language"><button type="button" id="langTh">TH</button><button type="button" id="langEn">EN</button></div>
-  <button class="icon" id="btnMenu" type="button" aria-label="ตั้งค่าเครื่อง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
 </header>
 <div class="wrap">
   <section id="stage" class="nocam" aria-live="polite">
@@ -162,6 +168,8 @@
     <input type="text" id="pairCode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX">
     <div class="row"><button class="btn" id="btnPair" type="button">จับคู่</button></div>
     <div id="pairMsg" class="msg hidden"></div>
+    <p id="tPairContact" style="margin-top:14px">ครู/บุคลากร: ติดต่อ Super Admin เพื่อจับคู่เครื่องนี้ ระหว่างนี้ใช้หน้าสแกนบัตรแบบเดิมได้</p>
+    <div class="row"><a class="btn sec oldLink" id="pairOld" href="#" target="_self" style="text-align:center;text-decoration:none">หน้าสแกนบัตรแบบเดิม</a></div>
   </div>
 </div>
 
@@ -171,10 +179,9 @@
     <h2 id="tMenuH">ตั้งค่าเครื่องนี้</h2>
     <div class="kv"><span id="tKvDev">เครื่อง</span><span id="kvDev">-</span><span id="tKvGate">จุดสแกน</span><span id="kvGate">-</span><span id="tKvState">สแกนใบหน้า</span><span id="kvState">-</span><span id="tKvMode">ตรวจคนจริง</span><span id="kvLive">-</span><span id="tKvVer">เวอร์ชัน</span><span id="kvVer">-</span></div>
     <div id="camSelWrap"><label class="f" for="camSel" id="tCam">กล้อง</label><select id="camSel"></select></div>
-    <label class="check"><input type="checkbox" id="soundChk"><span id="tSound">เสียงแจ้งผล</span></label>
     <div id="expWrap" class="msg err hidden"><b id="expHead"></b><div id="expList"></div><div class="row"><button class="btn sec" id="btnExpClear" type="button">ล้างรายการนี้ (บันทึกย้อนหลังครบแล้ว)</button></div></div>
-    <div class="row"><button class="btn sec" id="btnFull" type="button">เต็มจอ</button><button class="btn" id="btnEnroll" type="button">ลงทะเบียนใบหน้า (Super Admin)</button></div>
-    <div class="row"><button class="btn sec" id="btnMenuClose" type="button">ปิด</button><button class="btn danger" id="btnUnpair" type="button">ยกเลิกการจับคู่เครื่องนี้</button></div>
+    <div class="row"><button class="btn" id="btnEnroll" type="button">ลงทะเบียนใบหน้า</button><a class="btn sec oldLink" id="menuOld" href="#" target="_self" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">หน้าสแกนบัตรแบบเดิม</a></div>
+    <div class="row"><button class="btn sec" id="btnMenuClose" type="button">ปิด (ออกจากระบบ)</button><button class="btn danger" id="btnUnpair" type="button">ยกเลิกการจับคู่เครื่องนี้</button></div>
   </div>
 </div>
 
@@ -227,7 +234,7 @@
 <script>
 (function () {
   'use strict';
-  var FACE_VER = '3.16.0';
+  var FACE_VER = '3.17.0';
   var CFG = window.SAMS_LIFF_CONFIG || {};
   // ไลบรารี face-api (MIT) — ล็อกเวอร์ชัน | เปลี่ยนที่อยู่ได้ใน config.js: faceLibUrl / faceModelUrl
   var LIB_URL = CFG.faceLibUrl || 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
@@ -237,6 +244,8 @@
   var MIN_FACE = 0.17, LIVE_TIMEOUT = 7000, RESET_MS = 4000;
   var QUEUE_MAX_AGE = 3 * 24 * 3600 * 1000, QUEUE_MAX_TRIES = 30, RECENT_MAX = 30;
   var $ = function (id) { return document.getElementById(id); };
+  var STANDALONE = /[?&]mode=enroll(&|$)/.test(location.search); // [ใหม่ v3.17.0] หน้าลงทะเบียนแยก (ไม่ต้องจับคู่เครื่อง)
+  var LS_LOGO = 'sams_face_logo';
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
 
   // ---------- ข้อความ 2 ภาษา ----------
@@ -265,7 +274,7 @@
       menuH: 'ตั้งค่าเครื่องนี้', kvDev: 'เครื่อง', kvGate: 'จุดสแกน', kvState: 'สแกนใบหน้า', kvMode: 'ตรวจคนจริง', kvVer: 'เวอร์ชัน', cam: 'กล้อง', sound: 'เสียงแจ้งผล',
       expClear: 'ล้างรายการนี้ (บันทึกย้อนหลังครบแล้ว)', expQ: 'ล้างรายการที่ส่งไม่สำเร็จออกจากเครื่องนี้? (ควรบันทึกย้อนหลังให้ครบก่อน)', card: 'บัตร',
       full: 'เต็มจอ', enroll: 'ลงทะเบียนใบหน้า (Super Admin)', close: 'ปิด', unpair: 'ยกเลิกการจับคู่เครื่องนี้', unpairQ: 'ยกเลิกการจับคู่เครื่องนี้? ต้องขอรหัสจับคู่ใหม่จาก Super Admin', camN: 'กล้อง ',
-      loginH: 'เข้าสู่ระบบ Super Admin', loginD: 'ใช้ชื่อผู้ใช้และรหัสผ่าน SAMS ของ Super Admin เพื่อลงทะเบียนใบหน้าให้ครู/บุคลากร', user: 'ชื่อผู้ใช้', pass: 'รหัสผ่าน', cancel: 'ยกเลิก', login: 'เข้าสู่ระบบ',
+      loginH: 'เข้าสู่ระบบ Super Admin', loginD: 'ใช้ชื่อผู้ใช้และรหัสผ่าน SAMS ของ Super Admin (ตั้งค่าเครื่อง / ลงทะเบียนใบหน้าให้ครู/บุคลากร)', user: 'ชื่อผู้ใช้', pass: 'รหัสผ่าน', cancel: 'ยกเลิก', login: 'เข้าสู่ระบบ',
       listH: 'เลือกครู/บุคลากรที่จะลงทะเบียนใบหน้า', search: 'ค้นหาชื่อ / รหัส / แผนก', done: 'เสร็จสิ้น (ออกจากระบบ)', enrolled: 'ลงทะเบียนแล้ว', noCard: 'ไม่มีบัตร RFID', choose: 'ลงทะเบียน', redo: 'ลงทะเบียนใหม่',
       consentH: 'ความยินยอมใช้ข้อมูลใบหน้า', who: 'บุคลากร', consentChk: 'ข้าพเจ้าอ่านและยินยอมตามข้อความข้างต้น', back: 'ย้อนกลับ', go: 'เริ่มถ่ายใบหน้า',
       consent: ['โรงเรียนจะเก็บ "รหัสใบหน้า" ของท่าน (ตัวเลขที่คำนวณจากใบหน้า ไม่ใช่รูปภาพ) ซึ่งเป็นข้อมูลชีวภาพตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 มาตรา 26',
@@ -273,7 +282,10 @@
         'การให้ความยินยอมเป็นความสมัครใจ ท่านใช้บัตร RFID แทนได้เสมอ และถอนความยินยอมได้ทุกเมื่อโดยแจ้งผู้ดูแลระบบ ซึ่งจะลบข้อมูลทันที',
         'ข้อมูลจะถูกลบเมื่อท่านพ้นจากการเป็นบุคลากรของโรงเรียน'],
       capSteps: ['มองตรงที่กล้อง', 'หันหน้าไปด้านหนึ่งเล็กน้อย', 'หันหน้าไปอีกด้านเล็กน้อย', 'มองตรง แล้วยิ้มเล็กน้อย', 'มองตรงที่กล้องอีกครั้ง'], capSave: 'กำลังบันทึก...',
-      capOk: 'ลงทะเบียนใบหน้าสำเร็จ: ', retake: 'ถ่ายใหม่', faceOffEnroll: 'เปิด "สแกนใบหน้า" ใน SAMS ก่อน จึงจะลงทะเบียนใบหน้าได้'
+      capOk: 'ลงทะเบียนใบหน้าสำเร็จ: ', retake: 'ถ่ายใหม่', faceOffEnroll: 'เปิด "สแกนใบหน้า" ใน SAMS ก่อน จึงจะลงทะเบียนใบหน้าที่เครื่องนี้ได้ (หรือใช้หน้าลงทะเบียนแยก)',
+      pairContact: 'ครู/บุคลากร: ติดต่อ Super Admin เพื่อจับคู่เครื่องนี้ ระหว่างนี้ใช้หน้าสแกนบัตรแบบเดิมได้', oldPage: 'หน้าสแกนบัตรแบบเดิม', closeOut: 'ปิด (ออกจากระบบ)',
+      soundT: 'เสียงแจ้งผล', fullT: 'เต็มจอ', enrollTitle: 'ลงทะเบียนใบหน้าครู/บุคลากร', enrollSub: 'หน้าลงทะเบียนแยก — ใช้บัญชี Super Admin', enrollIdle: 'เข้าสู่ระบบ Super Admin เพื่อเริ่มลงทะเบียน',
+      enrollOnly: 'ลงทะเบียนใบหน้า'
     },
     en: {
       title: 'SAMS - Card + face scan', look: 'Look at the camera or tap your card', closer: 'Come a little closer', center: 'Move into the frame',
@@ -299,7 +311,7 @@
       menuH: 'Device settings', kvDev: 'Device', kvGate: 'Gate', kvState: 'Face scan', kvMode: 'Liveness check', kvVer: 'Version', cam: 'Camera', sound: 'Result sounds',
       expClear: 'Clear this list (manual entries done)', expQ: 'Clear the unsent list from this device? (Make the manual entries first.)', card: 'Card',
       full: 'Full screen', enroll: 'Enrol faces (Super Admin)', close: 'Close', unpair: 'Unpair this device', unpairQ: 'Unpair this device? A new pairing code from the Super Admin will be needed.', camN: 'Camera ',
-      loginH: 'Super Admin sign-in', loginD: 'Use the Super Admin SAMS username and password to enrol staff faces.', user: 'Username', pass: 'Password', cancel: 'Cancel', login: 'Sign in',
+      loginH: 'Super Admin sign-in', loginD: 'Use the Super Admin SAMS username and password (device settings / staff face enrolment).', user: 'Username', pass: 'Password', cancel: 'Cancel', login: 'Sign in',
       listH: 'Choose a staff member to enrol', search: 'Search name / ID / department', done: 'Done (sign out)', enrolled: 'Enrolled', noCard: 'No RFID card', choose: 'Enrol', redo: 'Re-enrol',
       consentH: 'Consent to use face data', who: 'Staff', consentChk: 'I have read and agree to the above', back: 'Back', go: 'Start capture',
       consent: ['The school will keep your "face code" (numbers calculated from your face, not a photo). This is biometric data under section 26 of the Thai Personal Data Protection Act B.E. 2562.',
@@ -307,7 +319,10 @@
         'Consent is voluntary. You can always use your RFID card instead, and you may withdraw consent at any time by telling the administrator, who will delete the data immediately.',
         'The data is deleted when you leave the school.'],
       capSteps: ['Look straight at the camera', 'Turn your head slightly to one side', 'Turn your head slightly to the other side', 'Look straight and smile a little', 'Look straight at the camera again'], capSave: 'Saving...',
-      capOk: 'Face enrolled: ', retake: 'Retake', faceOffEnroll: 'Turn on "Face scan" in SAMS before enrolling faces'
+      capOk: 'Face enrolled: ', retake: 'Retake', faceOffEnroll: 'Turn on "Face scan" in SAMS before enrolling at this device (or use the separate enrolment page)',
+      pairContact: 'Staff: contact the Super Admin to pair this device. Meanwhile, use the original card scan page.', oldPage: 'Original card scan page', closeOut: 'Close (sign out)',
+      soundT: 'Result sounds', fullT: 'Full screen', enrollTitle: 'Staff face enrolment', enrollSub: 'Separate enrolment page — Super Admin account', enrollIdle: 'Sign in as Super Admin to start enrolling',
+      enrollOnly: 'Enrol faces'
     }
   };
   var serverLang = ls(LS_LANG) === 'en' ? 'en' : 'th';
@@ -324,14 +339,16 @@
     document.documentElement.lang = lang; document.title = t('title');
     $('langTh').classList.toggle('on', lang === 'th'); $('langEn').classList.toggle('on', lang === 'en');
     var map = { tCardAny: 'cardAny', tFaceNote: 'faceNote', tTap: 'tap', tReady: 'ready', tIn: 'inN', tLate: 'lateN', tOut: 'outN', tCountNote: 'countNote', tRecent: 'recent', hT: 'hT', hN: 'hN', hV: 'hV', hS: 'hS',
-      tPairH: 'pairH', tPairD: 'pairD', tPairCode: 'pairCode', btnPair: 'pair', tMenuH: 'menuH', tKvDev: 'kvDev', tKvGate: 'kvGate', tKvState: 'kvState', tKvMode: 'kvMode', tKvVer: 'kvVer', tCam: 'cam', tSound: 'sound',
-      btnExpClear: 'expClear', btnFull: 'full', btnEnroll: 'enroll', btnMenuClose: 'close', btnUnpair: 'unpair', tLoginH: 'loginH', tLoginD: 'loginD', tUser: 'user', tPass: 'pass', btnLoginCancel: 'cancel', btnLogin: 'login',
+      tPairH: 'pairH', tPairD: 'pairD', tPairCode: 'pairCode', btnPair: 'pair', tMenuH: 'menuH', tKvDev: 'kvDev', tKvGate: 'kvGate', tKvState: 'kvState', tKvMode: 'kvMode', tKvVer: 'kvVer', tCam: 'cam',
+      btnExpClear: 'expClear', btnEnroll: 'enrollOnly', btnMenuClose: 'closeOut', tPairContact: 'pairContact', menuOld: 'oldPage', pairOld: 'oldPage', btnUnpair: 'unpair', tLoginH: 'loginH', tLoginD: 'loginD', tUser: 'user', tPass: 'pass', btnLoginCancel: 'cancel', btnLogin: 'login',
       tListH: 'listH', btnListDone: 'done', tConsentH: 'consentH', tWho: 'who', tConsentChk: 'consentChk', btnConsentBack: 'back', btnConsentGo: 'go', btnCapCancel: 'cancel', btnCapRetry: 'retake' };
     Object.keys(map).forEach(function (id) { setText(id, t(map[id])); });
     $('staffSearch').placeholder = t('search');
+    [['btnSound', 'soundT'], ['btnFull', 'fullT']].forEach(function (x) { $(x[0]).title = t(x[1]); $(x[0]).setAttribute('aria-label', t(x[1])); });
+    if (STANDALONE) { setText('tTap', t('enrollTitle')); setText('tReady', t('enrollIdle')); }
     $('consentText').innerHTML = ''; t('consent').forEach(function (p) { var el = document.createElement('p'); el.textContent = p; $('consentText').appendChild(el); });
     setText('school', (lang === 'en' && schoolName.en) || schoolName.th || 'SAMS');
-    renderSub(); renderRows(); renderStatus(); renderMenu(); tickClock();
+    renderSub(); renderRows(); renderStatus(); renderMenu(); renderSound(); tickClock();
     if (mode === 'scan' && !holdUntil) prompt_(t('look'));
   }
   $('langTh').addEventListener('click', function () { lang = 'th'; ls(LS_LANG_USER, 'th'); applyLang(); });
@@ -345,11 +362,26 @@
   function renderSub() {
     var d = new Date(), txt = '';
     try { txt = d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { txt = d.toDateString(); }
-    setText('subLine', txt + (dev ? ' · ' + dev.name : ''));
+    setText('subLine', STANDALONE ? t('enrollSub') : txt + (dev ? ' · ' + dev.name : ''));
     setText('gateChip', 'Gate ' + (dev ? dev.gate : '-'));
   }
   setInterval(tickClock, 1000);
   setInterval(renderSub, 60000);
+
+  // ---------- โลโก้โรงเรียน (เก็บไว้ในเครื่อง ได้ใหม่เมื่อมีการเปลี่ยน) ----------
+  var logo = { h: '', d: '' };
+  try { var lg = JSON.parse(ls(LS_LOGO) || 'null'); if (lg && lg.h && /^data:image\//.test(lg.d)) logo = lg; } catch (e) {}
+  function renderLogo() {
+    var ok = !!logo.d && /^data:image\/(png|jpeg|jpg|gif|webp);base64,/.test(logo.d);
+    if (ok) $('logoImg').src = logo.d;
+    show('logoImg', ok); $('logoFb').style.display = ok ? 'none' : '';
+  }
+  function takeLogo(res) {
+    if (!res || res.logoHash === undefined) return;
+    if (!res.logoHash) { logo = { h: '', d: '' }; ls(LS_LOGO, null); }
+    else if (res.logo) { logo = { h: res.logoHash, d: res.logo }; ls(LS_LOGO, JSON.stringify(logo)); }
+    renderLogo();
+  }
 
   // ---------- เซิร์ฟเวอร์ ----------
   var token = ls(LS_TOKEN) || '';
@@ -363,6 +395,8 @@
   function call(body) {
     body.action = 'face'; body.v = FACE_VER;
     if (!body.token) body.token = token;
+    if (STANDALONE) body.standalone = true;
+    if (body.op === 'config' || body.op === 'info') body.logoHash = logo.h;
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 25000);
     return fetch(CFG.endpoint, { method: 'POST', body: JSON.stringify(body), redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
@@ -374,7 +408,8 @@
           if (res.lang !== serverLang) { serverLang = res.lang; if (!(userLang === 'en' || userLang === 'th')) { lang = res.lang; applyLang(); } }
         }
         if (res && res.school) { schoolName[res.lang === 'en' ? 'en' : 'th'] = res.school; setText('school', (lang === 'en' && schoolName.en) || schoolName.th || res.school); }
-        if (res && res.code === 'DEVICE' && body.op !== 'pair') forgetDevice();
+        takeLogo(res);
+        if (res && res.code === 'DEVICE' && body.op !== 'pair' && !STANDALONE) forgetDevice();
         return res;
       }, function (err) { clearTimeout(timer); setOnline(false); throw err; });
   }
@@ -415,7 +450,6 @@
   function renderMenu() {
     setText('kvDev', dev ? dev.name : '-'); setText('kvGate', dev ? dev.gate : '-');
     setText('kvState', cfg.enabled ? t('on') : t('off')); setText('kvLive', cfg.liveness ? t('on') : t('off')); setText('kvVer', FACE_VER);
-    $('soundChk').checked = soundOn();
     show('camSelWrap', cfg.enabled);
     var ex = qLoad(LS_EXPIRED);
     show('expWrap', ex.length > 0);
@@ -426,14 +460,29 @@
     }
   }
   function fmtDateTime(ms) { try { return new Date(ms).toLocaleString(lang === 'en' ? 'en-GB' : 'th-TH'); } catch (e) { return String(ms); } }
-  $('btnMenu').addEventListener('click', function () { renderMenu(); listCameras(); show('menuSheet', true); });
-  $('btnMenuClose').addEventListener('click', function () { show('menuSheet', false); });
-  $('soundChk').addEventListener('change', function () { ls(LS_SOUND, this.checked ? '1' : '0'); if (this.checked) { unlockSound(); playSound('ok'); } });
+  // [ใหม่ v3.17.0] เมนูตั้งค่าซ่อนไว้: กดค้างที่โลโก้ 3 วินาที → เข้าสู่ระบบ Super Admin → เมนู
+  var pressT = null;
+  function pressEnd() { clearTimeout(pressT); pressT = null; $('logoBox').classList.remove('press'); }
+  $('logoBox').addEventListener('pointerdown', function (e) {
+    if (STANDALONE) return;
+    e.preventDefault(); $('logoBox').classList.add('press');
+    pressT = setTimeout(function () { pressEnd(); openAdmin(); }, 3000);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { $('logoBox').addEventListener(ev, pressEnd); });
+  $('logoBox').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  function openAdmin() { if (session) openMenu(); else openLogin(); }
+  function openMenu() { renderMenu(); listCameras(); show('menuSheet', true); }
+  function endSession() { if (session) call({ op: 'logout', session: session }).catch(function () {}); session = ''; }
+  $('btnMenuClose').addEventListener('click', function () { show('menuSheet', false); endSession(); });
+  // ปุ่มเสียง/เต็มจอ บนแถบด้านบน (แบบหน้าสแกนบัตรเดิม)
+  function renderSound() { var on = soundOn(); $('btnSound').classList.toggle('mute', !on); $('sndWave').style.display = on ? '' : 'none'; $('sndMute').style.display = on ? 'none' : ''; }
+  $('btnSound').addEventListener('click', function () { var on = !soundOn(); ls(LS_SOUND, on ? '1' : '0'); renderSound(); if (on) { unlockSound(); playSound('ok'); } this.blur(); });
+  ['menuOld', 'pairOld'].forEach(function (id) { if (CFG.endpoint) $(id).href = CFG.endpoint; });
   $('btnExpClear').addEventListener('click', function () { if (window.confirm(t('expQ'))) { qSave(LS_EXPIRED, []); renderMenu(); renderStatus(); } });
-  $('btnUnpair').addEventListener('click', function () { if (window.confirm(t('unpairQ'))) { show('menuSheet', false); forgetDevice(); } });
+  $('btnUnpair').addEventListener('click', function () { if (window.confirm(t('unpairQ'))) { show('menuSheet', false); endSession(); forgetDevice(); } });
   $('btnFull').addEventListener('click', function () {
     try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {}
-    show('menuSheet', false);
+    this.blur();
   });
 
   // ---------- เสียง (รูปแบบเดียวกับหน้าสแกนบัตรเดิม) ----------
@@ -595,7 +644,7 @@
       if (sh && !sh.classList.contains('hidden')) return true;
       a.blur();
     }
-    if (mode === 'enroll') return true;
+    if (mode === 'enroll' || STANDALONE) return true;
     return Array.prototype.some.call(document.querySelectorAll('.sheet'), function (s) { return !s.classList.contains('hidden'); });
   }
   document.addEventListener('keydown', function (e) {
@@ -629,7 +678,7 @@
     $('stage').classList.toggle('nocam', !on);
   }
   function ensureFace() {
-    if (cfg.enabled && token) startFace(); else stopFace();
+    if (STANDALONE || (cfg.enabled && token)) startFace(); else stopFace();
   }
   function loadLib() {
     if (libPromise) return libPromise;
@@ -657,7 +706,7 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { cam: true };
       return startCamera().catch(function () { throw { cam: true }; }).then(function () {
         if (faceState !== 'loading') { stopStream(); return; }
-        faceState = 'on'; camNote(''); prompt_(t('look')); listCameras();
+        faceState = 'on'; camNote(''); prompt_(STANDALONE ? t('enrollIdle') : t('look')); listCameras();
         if (!loopOn) { loopOn = true; loop(); }
       });
     }).catch(function (e) {
@@ -729,7 +778,7 @@
     (mode === 'enroll' ? enrollTick : scanTick)().catch(function () {}).then(function () { busy = false; setTimeout(loop, 60); });
   }
   function scanTick() {
-    if (!token || !dev || !cfg.enabled) { drawBox(null); return Promise.resolve(); }
+    if (STANDALONE || !token || !dev || !cfg.enabled) { drawBox(null); return Promise.resolve(); }
     var now = Date.now();
     var wantDesc = !!(track && track.phase === 'capture');
     var q = faceapi.detectSingleFace(video, opts).withFaceLandmarks();
@@ -795,7 +844,8 @@
     call({ op: 'login', username: u, password: p }).then(function (res) {
       b.disabled = false; $('lgPass').value = '';
       if (!res || !res.ok) { msg('loginMsg', 'err', errText(res && res.code)); return; }
-      session = res.session; show('loginSheet', false); loadStaff();
+      session = res.session; show('loginSheet', false); $('lgUser').blur(); $('lgPass').blur();
+      if (STANDALONE) loadStaff(); else openMenu();
     }).catch(function () { b.disabled = false; msg('loginMsg', 'err', errText('NET')); });
   });
   var staffAll = [];
@@ -828,8 +878,8 @@
   }
   $('staffSearch').addEventListener('input', renderStaff);
   $('btnListDone').addEventListener('click', function () {
-    if (session) call({ op: 'logout', session: session }).catch(function () {});
-    session = ''; show('listSheet', false); $('staffSearch').blur();
+    endSession(); show('listSheet', false); $('staffSearch').blur();
+    if (STANDALONE) { $('lgUser').value = ''; openLogin(); }
   });
   function openConsent(s) { enr = { staff: s }; $('consentChk').checked = false; setText('consentWho', s.name + ' (' + s.id + ')'); show('listSheet', false); show('consentSheet', true); }
   $('btnConsentBack').addEventListener('click', function () { show('consentSheet', false); show('listSheet', true); });
@@ -887,8 +937,15 @@
 
   // ---------- เริ่มทำงาน ----------
   window.__samsFace = { state: function () { return { mode: mode, faceState: faceState, track: track, cfg: cfg, dev: dev, token: !!token, session: !!session, enr: enr, counts: counts, rows: rows, queue: qLoad(LS_QUEUE), expired: qLoad(LS_EXPIRED) }; } };
-  applyLang();
+  if (STANDALONE) document.body.classList.add('enroll-mode');
+  renderLogo(); applyLang();
   if (!CFG.endpoint || CFG.endpoint.indexOf('XXXX') !== -1) { setStageCam(true); camNote(errText('CONFIG'), false); return; }
+  if (STANDALONE) { // หน้าลงทะเบียนแยก: ไม่รับบัตร ไม่สแกน ไม่ต้องจับคู่เครื่อง
+    call({ op: 'info' }).catch(function () {});
+    ensureFace(); openLogin();
+    $('stage').addEventListener('click', function () { if (!session && $('loginSheet').classList.contains('hidden')) openLogin(); });
+    return;
+  }
   refreshIp();
   loadConfig().then(function () { setTimeout(flushQueue, 1500); });
   setInterval(function () { if (token && mode === 'scan') loadConfig(); }, 60000); // รับการเปิด/ปิดสแกนใบหน้าจาก SAMS ภายใน 1 นาที
